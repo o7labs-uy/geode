@@ -4045,3 +4045,61 @@ kbd {
   color: #f6ad55;
 }
 :root[data-theme='light'] .shortcut-error { color: #9c4221; }
+
+/* ── Agente sobre las notas (panel derecho) ──────────────────────────────── */
+.activity-bar-top { padding: 6px 0; }
+.activity-btn.active { color: var(--accent); }
+
+.agent-panel {
+  position: relative;
+  max-width: 50vw; /* el ancho lo fija el divisor; nunca tapa el editor */
+  flex-shrink: 0;
+  min-height: 0;
+  border-left: 1px solid var(--border);
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+}
+.agent-panel[hidden] { display: none; }
+.agent-resizer {
+  position: absolute;
+  inset: 0 auto 0 -3px;
+  width: 5px;
+  cursor: col-resize;
+  touch-action: none;
+  z-index: 5;
+  transition: background 0.12s ease;
+}
+.agent-resizer:hover,
+.agent-resizer:active { background: var(--accent); }
+.agent-head-actions { display: flex; gap: 4px; }
+.agent-head-actions .icon-btn { border: none; background: none; }
+
+.agent-log { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 12px 12px; }
+.agent-empty { display: flex; flex-direction: column; gap: 8px; padding: 8px 0; font-size: 13px; color: var(--muted); }
+.agent-panel > .agent-empty { padding: 8px 12px; }
+.agent-empty p { margin: 0; }
+.agent-empty button:not(.primary) { justify-content: flex-start; text-align: left; font-size: 12.5px; }
+
+.agent-exchange { margin-bottom: 18px; }
+.agent-question {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--panel-2);
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.agent-steps { list-style: none; margin: 0 0 8px; padding: 0; font-size: 12px; color: var(--muted); }
+.agent-steps li { display: flex; align-items: flex-start; gap: 6px; padding: 2px 0; overflow-wrap: anywhere; }
+.agent-steps li svg { margin-top: 2px; }
+.agent-steps li span { min-width: 0; }
+.agent-steps li.write { color: var(--accent); }
+.agent-note { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+.agent-panel .md-preview { padding: 0; overflow: visible; font-size: 13.5px; line-height: 1.55; overflow-wrap: anywhere; user-select: text; }
+
+.agent-input { display: flex; align-items: flex-end; gap: 6px; padding: 10px 12px; border-top: 1px solid var(--border); }
+.agent-input .text-input { padding: 8px 10px; font-size: 13px; }
+.agent-input button { padding: 8px; }

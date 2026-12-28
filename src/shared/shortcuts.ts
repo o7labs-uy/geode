@@ -22,6 +22,7 @@ export type ShortcutId =
   | 'newNote'
   | 'newFolder'
   | 'search'
+  | 'agent'
   | 'dailyNote'
   | 'splitRight'
   | 'aiPrompt'
@@ -51,6 +52,7 @@ export const SHORTCUTS: readonly ShortcutDef[] = [
   { id: 'newNote', get title() { return t('Nueva nota') }, scope: 'app', default: 'CommandOrControl+N' },
   { id: 'newFolder', get title() { return t('Nueva carpeta') }, scope: 'app', default: 'CommandOrControl+Shift+N' },
   { id: 'search', get title() { return t('Buscar en todas las notas') }, scope: 'app', default: 'CommandOrControl+Shift+F' },
+  { id: 'agent', get title() { return t('Preguntarle al agente') }, scope: 'app', default: 'CommandOrControl+Shift+A' },
   { id: 'dailyNote', get title() { return t('Abrir la nota de hoy') }, scope: 'app', default: 'CommandOrControl+Shift+D' },
   { id: 'splitRight', get title() { return t('Dividir editor a la derecha') }, scope: 'app', default: 'CommandOrControl+\\' },
   { id: 'aiPrompt', get title() { return t('Pedirle a la IA') }, scope: 'editor', default: 'CommandOrControl+K' },

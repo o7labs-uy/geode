@@ -5,6 +5,7 @@
  */
 import { common } from './common'
 import { features } from './features'
+import { agent } from './agent'
 import { app } from './app'
 import { main } from './main'
 import { core } from './core'
@@ -20,5 +21,6 @@ export const en: Record<string, string> = {
   ...views,
   ...panels,
   ...merged,
+  ...agent,
   ...app
 }

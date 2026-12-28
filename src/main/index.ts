@@ -16,6 +16,7 @@ import {
   type SnapshotsConfig,
   type AdvancedConfig,
   type ExternalChange,
+  type AgentTurn,
   type McpInfo,
   type VaultInfo,
   type GithubRepoInfo,
@@ -42,6 +43,7 @@ if (APP_ICON.isEmpty()) {
 void iconIco
 import { VaultService } from './services/vault'
 import { GitService } from './services/git'
+import { moveToVault } from './services/moveToVault'
 import { withVaultLock } from './fs/vaultLock'
 import {
   OpenRouterProvider,
@@ -52,6 +54,7 @@ import {
   type AiTextProvider
 } from './services/ai'
 import { CliProvider, detectClis, isCliEngine, mapCliError, testCli } from './services/aiCli'
+import { runAgent } from './services/agent'
 import { isValidModelName } from '@shared/aiEngines'
 import { isDictationRegistered, setDictationAccelerator, setupDictation, teardownDictation } from './dictation'
 import {
@@ -199,6 +202,93 @@ async function textProvider(): Promise<{ engine: AiEngine; provider: AiTextProvi
 /** Boundary de errores de IA: cada motor con su traducción a español humano. */
 function mapEngineError(engine: AiEngine, e: unknown): Error {
   return isCliEngine(engine) ? mapCliError(engine, e) : mapAiError(e)
+}
+
+/** Pedido al agente en curso (uno a la vez), para poder detenerlo. */
+let agentRun: AbortController | null = null
+
+/** Conversación que llega del renderer, validada y acotada a los últimos turnos. */
+function agentTurns(raw: unknown): AgentTurn[] {
+  const turns = (Array.isArray(raw) ? raw : []).filter(
+    (m): m is AgentTurn => (m?.role === 'user' || m?.role === 'assistant') && typeof m.text === 'string' && m.text.trim() !== ''
+  )
+  if (turns.at(-1)?.role !== 'user') throw new Error(t('Escribí qué necesitás'))
+  return turns.slice(-11).map(({ role, text }) => ({ role, text }))
+}
+
+/**
+ * Primer respaldo del cuaderno `root`: crea su repo privado (si no tiene origin),
+ * lo sube y recuerda lo pusheado. Lanza sólo errores ya traducidos (BackupError).
+ */
+async function firstBackup(root: string): Promise<void> {
+  // El wizard ya conectó la cuenta antes de llamar acá; si falta el token es un
+  // fallo de auth que el renderer muestra con la copy de "reconectá".
+  const token = await getGithubToken()
+  if (!token) throw mapBackupError({ status: 401 })
+
+  // IDEMPOTENCIA + INVARIANTE DE SEGURIDAD (CR-01): la decisión de "ya está
+  // respaldada" se toma sobre el origin PROPIO de ESTA bóveda (`git.getRemote`),
+  // NUNCA sobre un remoto global. Antes, el remoto global de la bóveda A hacía
+  // que el wizard abierto en la bóveda B saltara createRepo y pusheara B al repo
+  // de A. Ahora: si ESTA bóveda no tiene origin, se crea su repo; si ya lo tiene
+  // (reintento tras un push fallido), se reusa el suyo, nunca el de otra.
+  let remote = await gitService.getRemote(root)
+  if (!remote) {
+    // AUTO-SUFIJO EN COLISIÓN DE NOMBRE (mejora UAT Fase 12): el nombre del repo
+    // es AUTODERIVADO del nombre del cuaderno e INVISIBLE — el usuario nunca lo
+    // elige — así que una colisión (422 name-taken) NO debe fallar nunca. En vez
+    // de mostrar "ya tenés un respaldo con ese nombre", reintentamos con sufijo
+    // incremental (mi-cuaderno, mi-cuaderno-2, mi-cuaderno-3…) hasta que uno
+    // libre entre. Es consistente con el auto-sufijo de CARPETAS locales de la
+    // Fase 11, y además es MÁS SEGURO (CR-01): garantiza un repo NUEVO y distinto,
+    // nunca reusa uno ajeno ya existente (que arriesgaría un push cruzado).
+    const MAX_ATTEMPTS = 20 // cota dura: imposible loop infinito
+    const base = githubRepoSlug(basename(root))
+    let attempt = 1
+    let slug = base
+    // eslint-disable-next-line no-constant-condition
+    while (true) {
+      try {
+        const repo = await createRepo(token, slug, true) // private=true
+        remote = repo.cloneUrl
+        break
+      } catch (e) {
+        // Clasificamos con la MISMA lógica de siempre (no re-parseamos el crudo).
+        const mapped = mapBackupError(e)
+        // Solo el choque de nombre se reintenta; auth/offline/unknown lanzan YA
+        // (sin reintentos inútiles ante un fallo de red o de credenciales). Al
+        // agotar la cota también lanzamos: en el caso imposible de 20 nombres
+        // tomados, el usuario recibe igual un mensaje humano.
+        if (mapped.kind !== 'name-taken' || attempt >= MAX_ATTEMPTS) throw mapped
+        attempt += 1
+        slug = `${base}-${attempt}` // mi-cuaderno-2, mi-cuaderno-3, …
+      }
+    }
+    await gitService.setRemote(root, remote) // origin propio de ESTA bóveda
+  }
+
+  // RESPALDO NUNCA VACÍO (BACKUP-03): el onboarding siembra Bienvenida.md como
+  // "Primera versión", pero una bóveda EXISTENTE abierta como cuaderno puede no
+  // tener ninguna versión todavía (rama sin nacer). Commiteamos su contenido
+  // actual antes del push para que "el push nunca sea vacío" valga para cualquier
+  // bóveda, no solo las sembradas — sin esto el push falla con "Could not find".
+  if (!(await gitService.hasCommits(root))) {
+    await gitService.commit(root, t('Primera versión'))
+  }
+
+  // Primer respaldo: push de la primera versión (sembrada o recién commiteada).
+  let branch: string
+  let oid: string
+  try {
+    const url = normalizeRemoteUrl(remote)
+    const res = await gitService.push(root, url, token)
+    branch = res.branch
+    oid = res.oid
+  } catch (e) {
+    throw mapBackupError(e)
+  }
+
+  await saveSettings(withPushedForVault(await loadSettings(), root, branch, oid))
 }
 
 /** Root del vault activo o error uniforme si no hay ninguno. */
@@ -751,7 +841,7 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle(
     IPC.vaultCreateLocal,
-    async (_e, name: string, location?: string): Promise<VaultInfo | null> => {
+    async (_e, name: string, location?: string, open = true): Promise<VaultInfo | null> => {
       // Base del cuaderno: la ubicación elegida en el diálogo (ver
       // vaultPickLocation) o, si no se eligió ninguna, ~/Documents/Geode. El
       // cuaderno SIEMPRE es una subcarpeta con su nombre dentro de esa base.
@@ -777,6 +867,13 @@ function registerIpcHandlers(): void {
         } catch (e) {
           await vault.discard(root).catch(() => {})
           throw e
+        }
+        const current = vault.getInfo()
+        if (!open && current) {
+          // Sólo a la lista: el activo se recuerda después, así sigue siendo el último.
+          await rememberVault(root)
+          await rememberVault(current.root)
+          return { root, name: basename(root) }
         }
         // setRoot recién ACÁ: el cuaderno se vuelve "activo" solo tras init+commit OK,
         // igual que vaultCreateWithRepo/vaultCloneFromGithub. Así una falla parcial no
@@ -827,6 +924,16 @@ function registerIpcHandlers(): void {
     }
   })
   ipcMain.handle(IPC.vaultDuplicate, (_e, path: string) => vault.duplicate(path))
+  ipcMain.handle(IPC.vaultMoveTo, async (_e, path: string, root: string): Promise<void> => {
+    // Sólo hacia cuadernos conocidos: nunca una ruta arbitraria del renderer.
+    const { knownVaults } = await loadSettings()
+    if (!(knownVaults ?? []).includes(root)) throw new Error(t('Cuaderno desconocido'))
+    const current = requireRoot()
+    await moveToVault(gitService, current, root, path)
+    // Cada cuaderno se respalda en SU repo (nunca lanza ni bloquea la UI).
+    void autoPushAfterCommit(current)
+    void autoPushAfterCommit(root)
+  })
   ipcMain.handle(IPC.vaultCreateNoteAt, (_e, path: string, content: string) =>
     vault.createNoteAt(path, content)
   )
@@ -1085,6 +1192,40 @@ function registerIpcHandlers(): void {
     }
   })
 
+  ipcMain.handle(IPC.aiAgentAsk, async (e, rawTurns: unknown, activeNote: unknown): Promise<string | null> => {
+    if (agentRun) throw new Error(t('El agente todavía está trabajando en el pedido anterior.'))
+    const run = new AbortController()
+    agentRun = run
+    let engine: AiEngine | null = null
+    try {
+      const root = requireRoot()
+      const turns = agentTurns(rawTurns)
+      const chosen = await textProvider()
+      engine = chosen.engine
+      const answer = await runAgent({
+        root,
+        turns,
+        activeNote: typeof activeNote === 'string' ? activeNote : null,
+        converse: (system, talk, signal) => chosen.provider.converse(system, talk, signal),
+        onStep: (step) => {
+          if (!e.sender.isDestroyed()) e.sender.send(IPC.aiAgentStep, step)
+        },
+        signal: run.signal
+      })
+      return answer || t('No llegué a una respuesta. Probá con un pedido más concreto.')
+    } catch (err) {
+      if (run.signal.aborted) return null
+      if (!engine) throw err // error propio (sin cuaderno, sin IA configurada): ya está traducido
+      console.warn('[agente] falló el pedido:', err instanceof Error ? err.message : err)
+      if (isCliEngine(engine)) throw mapCliError(engine, err)
+      throw mapAiError(err, t('El agente no pudo responder. Revisá el modelo y el saldo en Ajustes → IA y probá de nuevo.'))
+    } finally {
+      agentRun = null
+    }
+  })
+
+  ipcMain.handle(IPC.aiAgentCancel, (): void => agentRun?.abort())
+
   ipcMain.handle(IPC.aiUsage, async () => {
     const key = await getAiKey()
     return key ? getOpenRouterUsage(key) : null
@@ -1333,85 +1474,24 @@ function registerIpcHandlers(): void {
   // TODO error al español con mapBackupError (BACKUP-05): nunca cruza crudo ni el
   // token al renderer (devuelve solo GithubConfig, sin repo/commit/push).
   ipcMain.handle(IPC.vaultEnableBackup, async (): Promise<GithubConfig> => {
-    // El wizard ya conectó la cuenta antes de llamar acá; si falta el token es un
-    // fallo de auth que el renderer muestra con la copy de "reconectá".
-    const token = await getGithubToken()
-    if (!token) throw mapBackupError({ status: 401 })
-
     const root = requireRoot()
-    const info = vault.getInfo()
-    if (!info) throw new Error(t('No hay cuaderno abierto'))
+    await firstBackup(root)
 
-    // IDEMPOTENCIA + INVARIANTE DE SEGURIDAD (CR-01): la decisión de "ya está
-    // respaldada" se toma sobre el origin PROPIO de ESTA bóveda (`git.getRemote`),
-    // NUNCA sobre un remoto global. Antes, el remoto global de la bóveda A hacía
-    // que el wizard abierto en la bóveda B saltara createRepo y pusheara B al repo
-    // de A. Ahora: si ESTA bóveda no tiene origin, se crea su repo; si ya lo tiene
-    // (reintento tras un push fallido), se reusa el suyo, nunca el de otra.
-    let remote = await gitService.getRemote(root)
-    if (!remote) {
-      // AUTO-SUFIJO EN COLISIÓN DE NOMBRE (mejora UAT Fase 12): el nombre del repo
-      // es AUTODERIVADO del nombre del cuaderno e INVISIBLE — el usuario nunca lo
-      // elige — así que una colisión (422 name-taken) NO debe fallar nunca. En vez
-      // de mostrar "ya tenés un respaldo con ese nombre", reintentamos con sufijo
-      // incremental (mi-cuaderno, mi-cuaderno-2, mi-cuaderno-3…) hasta que uno
-      // libre entre. Es consistente con el auto-sufijo de CARPETAS locales de la
-      // Fase 11, y además es MÁS SEGURO (CR-01): garantiza un repo NUEVO y distinto,
-      // nunca reusa uno ajeno ya existente (que arriesgaría un push cruzado).
-      const MAX_ATTEMPTS = 20 // cota dura: imposible loop infinito
-      const base = githubRepoSlug(info.name)
-      let attempt = 1
-      let slug = base
-      // eslint-disable-next-line no-constant-condition
-      while (true) {
-        try {
-          const repo = await createRepo(token, slug, true) // private=true
-          remote = repo.cloneUrl
-          break
-        } catch (e) {
-          // Clasificamos con la MISMA lógica de siempre (no re-parseamos el crudo).
-          const mapped = mapBackupError(e)
-          // Solo el choque de nombre se reintenta; auth/offline/unknown lanzan YA
-          // (sin reintentos inútiles ante un fallo de red o de credenciales). Al
-          // agotar la cota también lanzamos: en el caso imposible de 20 nombres
-          // tomados, el usuario recibe igual un mensaje humano.
-          if (mapped.kind !== 'name-taken' || attempt >= MAX_ATTEMPTS) throw mapped
-          attempt += 1
-          slug = `${base}-${attempt}` // mi-cuaderno-2, mi-cuaderno-3, …
-        }
-      }
-      await gitService.setRemote(root, remote) // origin propio de ESTA bóveda
-    }
-
-    // RESPALDO NUNCA VACÍO (BACKUP-03): el onboarding siembra Bienvenida.md como
-    // "Primera versión", pero una bóveda EXISTENTE abierta como cuaderno puede no
-    // tener ninguna versión todavía (rama sin nacer). Commiteamos su contenido
-    // actual antes del push para que "el push nunca sea vacío" valga para cualquier
-    // bóveda, no solo las sembradas — sin esto el push falla con "Could not find".
-    if (!(await gitService.hasCommits(root))) {
-      await gitService.commit(root, t('Primera versión'))
-    }
-
-    // Primer respaldo: push de la primera versión (sembrada o recién commiteada).
-    let branch: string
-    let oid: string
-    try {
-      const url = normalizeRemoteUrl(remote)
-      const res = await gitService.push(root, url, token)
-      branch = res.branch
-      oid = res.oid
-    } catch (e) {
-      throw mapBackupError(e)
-    }
-
-    // Persistir el oid pusheado PARA ESTA bóveda (contador de pendientes), encender
-    // autoPush (BACKUP-04) y marcar el onboarding como completado.
-    const next = withPushedForVault(await loadSettings(), root, branch, oid)
+    // Encender autoPush (BACKUP-04) y marcar el onboarding como completado.
+    const next = await loadSettings()
     next.github = { ...next.github, autoPush: true }
     await saveSettings(next)
     await setBackupOnboarding('completado')
 
     return githubConfig()
+  })
+
+  // Respaldo de un cuaderno conocido que NO es el abierto (el recién creado al mover).
+  // No toca autoPush: es un ajuste global y puede estar apagado a propósito.
+  ipcMain.handle(IPC.vaultBackupOther, async (_e, root: string): Promise<void> => {
+    const { knownVaults } = await loadSettings()
+    if (!(knownVaults ?? []).includes(root)) throw new Error(t('Cuaderno desconocido'))
+    await firstBackup(root)
   })
 
   ipcMain.handle(

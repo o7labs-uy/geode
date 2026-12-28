@@ -30,6 +30,7 @@ import {
   Star,
   StarOff,
   FileDown,
+  FolderOutput,
   X
 } from 'lucide-react'
 // Logo de la app: geoda low poly (fuente única en resources/logo.svg).
@@ -69,6 +70,7 @@ import { ActivityBar } from './ActivityBar'
 import { BranchSwitcher } from './BranchSwitcher'
 import { BranchDialog } from './BranchDialog'
 import { ConfirmDeleteDialog } from './ConfirmDeleteDialog'
+import { MoveToVaultDialog } from './MoveToVaultDialog'
 import { ConfirmDeleteBranchDialog } from './ConfirmDeleteBranchDialog'
 import { ConfirmRemoveVaultDialog } from './ConfirmRemoveVaultDialog'
 import { DiffView } from './DiffView'
@@ -87,6 +89,7 @@ import { TourOverlay } from './TourOverlay'
 import { TOUR_STEPS } from './tour/steps'
 import { useTour } from './tour/useTour'
 import { AiPromptModal } from './AiPromptModal'
+import { AgentPanel } from './AgentPanel'
 import { SearchPanel } from './SearchPanel'
 import { BacklinksPanel } from './BacklinksPanel'
 import { TagsPanel } from './TagsPanel'
@@ -196,6 +199,8 @@ export function App(): JSX.Element {
   const [renameSeed, setRenameSeed] = useState<string | null>(null)
   /** Nodo pendiente de confirmar borrado (abre el diálogo); null = cerrado. */
   const [pendingDelete, setPendingDelete] = useState<TreeNode | null>(null)
+  /** Nodo que se está por mover a otro cuaderno (diálogo abierto), o null. */
+  const [moveToVaultNode, setMoveToVaultNode] = useState<TreeNode | null>(null)
   /** Rama pendiente de confirmar borrado (abre el diálogo); null = cerrado. */
   const [pendingDeleteBranch, setPendingDeleteBranch] = useState<{ name: string; merged: boolean } | null>(null)
   /** Error inline del borrado de rama (reemplaza a window.alert); null = sin error. */
@@ -248,6 +253,9 @@ export function App(): JSX.Element {
   /** Panel de búsqueda (Ctrl+Shift+F) visible; el nonce re-enfoca su input. */
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchFocus, setSearchFocus] = useState(0)
+  /** Panel del agente (Ctrl+Shift+A) visible; el nonce re-enfoca su campo. */
+  const [agentOpen, setAgentOpen] = useState(false)
+  const [agentFocus, setAgentFocus] = useState(0)
   /** Consulta inyectada en la búsqueda (click en una #etiqueta). */
   const [searchSeed, setSearchSeed] = useState<{ text: string; nonce: number } | null>(null)
   /** Configuración de Obsidian de la bóveda abierta (estilo de enlaces, adjuntos). */
@@ -707,6 +715,14 @@ export function App(): JSX.Element {
     const created = await createLinkTarget(target)
     if (created) await openNoteAt(created)
   }, [openNoteAt, previewOid, createLinkTarget])
+
+  /** Abre una nota citada por el agente. A diferencia de `openLink`, nunca la crea. */
+  const openCitedNote = useCallback(async (target: string) => {
+    // El agente pudo crearla recién: se resuelve contra el disco, no contra el árbol en memoria.
+    const path = resolveLink(target, flattenPaths(await refreshTree()), null)
+    if (path) await openNoteAt(path)
+    else setToast(t('No se encontró la nota «{name}».', { name: target }))
+  }, [refreshTree, openNoteAt])
 
   /**
    * «Crear nota enlazada» desde el menú del editor: el texto seleccionado ya se
@@ -1407,6 +1423,30 @@ export function App(): JSX.Element {
     }
   }, [previewOid, flushAll, restoreLayoutSnapshot, syncPanesToTree, refreshTree, refreshGraph])
 
+  /** Mueve la nota o carpeta a otro cuaderno, con su historial. Si falla lanza: lo
+   *  muestra el diálogo. El modal impide tipear mientras tanto. */
+  const moveNodeToVault = useCallback(async (node: TreeNode, target: VaultInfo, backup: boolean): Promise<void> => {
+    await flushAll() // lo último tipeado viaja con la nota
+    try {
+      await window.geode.vault.moveToVault(node.path, target.root)
+    } finally {
+      // También tras un error: pudo haberse quitado una parte.
+      syncPanesToTree(await refreshTree(null), false)
+      await refreshGraph()
+      await refreshVaults() // el destino puede ser un cuaderno recién creado
+    }
+    setSelected(null)
+    setMoveToVaultNode(null)
+    setToast(t('Se movió "{name}" a "{vault}"', { name: node.name.replace(/\.md$/i, ''), vault: target.name }))
+    if (!backup) return
+    // En segundo plano: ya está todo en disco, la red no bloquea.
+    window.geode.backup.enableFor(target.root).then(
+      () => setToast(t('"{vault}" quedó respaldado en GitHub', { vault: target.name })),
+      // El detalle queda en el log del main; acá importa cómo reintentar.
+      () => setToast(t('Se movió, pero "{vault}" no se pudo respaldar en GitHub. Abrilo y activá su respaldo para reintentar.', { vault: target.name }))
+    )
+  }, [flushAll, syncPanesToTree, refreshTree, refreshGraph, refreshVaults])
+
   /** Abre el diálogo de "Guardar versión" si hay cambios pendientes. */
   const openCommitDialog = useCallback(async () => {
     await flushAll()
@@ -1660,6 +1700,10 @@ export function App(): JSX.Element {
       setSearchOpen(true)
       setSearchFocus((n) => n + 1)
     },
+    openAgent: () => {
+      setAgentOpen(true)
+      setAgentFocus((n) => n + 1)
+    },
     toggleDictation: () => {
       if (dictationRef.current) void stopDictation()
       else void startDictation('cursor')
@@ -1771,6 +1815,7 @@ export function App(): JSX.Element {
       host.registerCommand({ id: 'core.toggleBookmark', title: t('Agregar o quitar de favoritas'), category: t('Núcleo'), run: () => api().toggleBookmark(), isEnabled: () => api().hasOpenNote }),
       host.registerCommand({ id: 'core.exportPdf', title: t('Exportar nota a PDF'), category: t('Núcleo'), run: () => api().exportPdf(), isEnabled: () => api().hasOpenNote }),
       host.registerCommand({ id: 'core.search', title: t('Buscar en todas las notas'), category: t('Núcleo'), run: () => api().openSearch() }),
+      host.registerCommand({ id: 'core.agent', title: t('Preguntarle al agente'), category: t('Núcleo'), run: () => api().openAgent() }),
       host.registerCommand({ id: 'core.dictate', title: t('Dictar (empezar / terminar)'), category: t('Núcleo'), run: () => api().toggleDictation() }),
       host.registerCommand({ id: 'core.togglePreview', title: t('Alternar vista previa'), category: t('Vista'), run: () => api().togglePreview(), isEnabled: () => api().hasOpenPath }),
       host.registerCommand({ id: 'core.previewBeside', title: t('Abrir vista previa al lado (en vivo)'), category: t('Vista'), run: () => api().previewBeside(), isEnabled: () => api().hasOpenPath }),
@@ -1811,6 +1856,9 @@ export function App(): JSX.Element {
       if (isShortcut(e, 'search')) {
         e.preventDefault()
         commandApiRef.current.openSearch()
+      } else if (isShortcut(e, 'agent')) {
+        e.preventDefault()
+        commandApiRef.current.openAgent()
       } else if (isShortcut(e, 'dailyNote')) {
         e.preventDefault()
         host.runCommand('daily-notes.today')
@@ -2054,6 +2102,9 @@ export function App(): JSX.Element {
 
       <div className="body">
         <ActivityBar
+          onToggleAgent={() => setAgentOpen((v) => !v)}
+          agentOpen={agentOpen}
+          agentKey={labelOf('agent', shortcutBindings)}
           onOpenSettings={() => setSettingsOpen(true)}
           onShowTour={() => tour.launch()}
         />
@@ -2254,6 +2305,22 @@ export function App(): JSX.Element {
         )}
 
         <PluginPanels host={host} />
+
+        <AgentPanel
+          key={vault.root}
+          open={agentOpen}
+          focusNonce={agentFocus}
+          ready={aiReady}
+          disabled={previewOid != null}
+          activeNote={openPath && isNotePath(openPath) ? openPath : null}
+          files={allFiles}
+          onBeforeAsk={flushAll}
+          onDone={() => { void refreshTree(); void refreshAiUsage() }}
+          onOpenLink={(target) => void openCitedNote(target)}
+          onOpenTag={(tag) => commandApiRef.current.openTag(tag)}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onClose={() => setAgentOpen(false)}
+        />
       </div>
 
       <footer className="statusbar">
@@ -2447,6 +2514,16 @@ export function App(): JSX.Element {
         />
       )}
 
+      {moveToVaultNode && (
+        <MoveToVaultDialog
+          node={moveToVaultNode}
+          vaults={vaults.filter((v) => v.root !== vault?.root)}
+          githubConnected={!!githubCfg?.connected}
+          onConfirm={(target, backup) => moveNodeToVault(moveToVaultNode, target, backup)}
+          onClose={() => setMoveToVaultNode(null)}
+        />
+      )}
+
       {pendingDeleteBranch && (
         <ConfirmDeleteBranchDialog
           name={pendingDeleteBranch.name}
@@ -2544,6 +2621,11 @@ export function App(): JSX.Element {
                     <li onClick={() => { setMenu(null); void duplicateNode(n) }}>
                       <Copy size={14} /> {t('Duplicar')}
                     </li>
+                    {previewOid === null && (
+                      <li onClick={() => { setMenu(null); setMoveToVaultNode(n) }}>
+                        <FolderOutput size={14} /> {t('Mover a otro cuaderno…')}
+                      </li>
+                    )}
                     {!n.isDir && isNotePath(n.path) && (
                       <>
                         <li onClick={() => { setMenu(null); toggleBookmark(n.path) }}>

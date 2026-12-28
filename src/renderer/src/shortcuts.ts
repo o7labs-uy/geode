@@ -65,6 +65,7 @@ export const COMMAND_SHORTCUTS: Record<string, ShortcutId> = {
   'core.newNote': 'newNote',
   'core.newFolder': 'newFolder',
   'core.search': 'search',
+  'core.agent': 'agent',
   'core.dictate': 'dictation',
   'core.splitRight': 'splitRight',
   'daily-notes.today': 'dailyNote'

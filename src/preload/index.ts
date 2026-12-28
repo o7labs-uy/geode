@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import { IPC, type ExternalChange, type GeodeApi } from '@shared/ipc'
+import { IPC, type AgentStep, type ExternalChange, type GeodeApi } from '@shared/ipc'
 
 /**
  * Puente único hacia el renderer. Expone SOLO la superficie tipada `GeodeApi`;
@@ -28,7 +28,7 @@ const api: GeodeApi = {
     cloneFromGithub: (cloneUrl) => ipcRenderer.invoke(IPC.vaultCloneFromGithub, cloneUrl),
     createWithRepo: (name, isPrivate, location) =>
       ipcRenderer.invoke(IPC.vaultCreateWithRepo, name, isPrivate, location),
-    createLocal: (name, location) => ipcRenderer.invoke(IPC.vaultCreateLocal, name, location),
+    createLocal: (name, location, open) => ipcRenderer.invoke(IPC.vaultCreateLocal, name, location, open),
     defaultLocation: () => ipcRenderer.invoke(IPC.vaultDefaultLocation),
     pickLocation: () => ipcRenderer.invoke(IPC.vaultPickLocation),
     tree: () => ipcRenderer.invoke(IPC.vaultTree),
@@ -40,6 +40,7 @@ const api: GeodeApi = {
     delete: (path) => ipcRenderer.invoke(IPC.vaultDelete, path),
     revealInExplorer: (path) => ipcRenderer.invoke(IPC.vaultReveal, path),
     duplicate: (path) => ipcRenderer.invoke(IPC.vaultDuplicate, path),
+    moveToVault: (path, root) => ipcRenderer.invoke(IPC.vaultMoveTo, path, root),
     remove: (root, opts) => ipcRenderer.invoke(IPC.vaultRemove, root, opts),
     createNoteAt: (path, content) => ipcRenderer.invoke(IPC.vaultCreateNoteAt, path, content),
     search: (query) => ipcRenderer.invoke(IPC.vaultSearch, query),
@@ -98,6 +99,7 @@ const api: GeodeApi = {
   },
   backup: {
     enable: () => ipcRenderer.invoke(IPC.vaultEnableBackup),
+    enableFor: (root) => ipcRenderer.invoke(IPC.vaultBackupOther, root),
     getOnboarding: () => ipcRenderer.invoke(IPC.backupOnboardingGet),
     setOnboarding: (state) => ipcRenderer.invoke(IPC.backupOnboardingSet, state),
     openSignup: () => ipcRenderer.invoke(IPC.backupOpenSignup)
@@ -127,7 +129,14 @@ const api: GeodeApi = {
     setEngine: (engine) => ipcRenderer.invoke(IPC.aiSetEngine, engine),
     setCliModel: (engine, model) => ipcRenderer.invoke(IPC.aiSetCliModel, engine, model),
     detectClis: () => ipcRenderer.invoke(IPC.aiDetectClis),
-    testEngine: (engine) => ipcRenderer.invoke(IPC.aiTestEngine, engine)
+    testEngine: (engine) => ipcRenderer.invoke(IPC.aiTestEngine, engine),
+    askAgent: (turns, activeNote) => ipcRenderer.invoke(IPC.aiAgentAsk, turns, activeNote),
+    cancelAgent: () => ipcRenderer.invoke(IPC.aiAgentCancel),
+    onAgentStep: (cb) => {
+      const handler = (_e: IpcRendererEvent, step: AgentStep): void => cb(step)
+      ipcRenderer.on(IPC.aiAgentStep, handler)
+      return () => ipcRenderer.removeListener(IPC.aiAgentStep, handler)
+    }
   },
   snapshots: {
     get: () => ipcRenderer.invoke(IPC.snapshotsGet),

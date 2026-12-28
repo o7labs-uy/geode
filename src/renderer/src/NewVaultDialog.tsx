@@ -11,12 +11,12 @@ export type NewNotebookMode = 'local' | 'clone' | 'create'
 const IPC_WRAPPER = /^Error invoking remote method '[^']*':\s*(?:[A-Za-z]+Error:\s*)?/
 
 /** Mensaje de error sin el envoltorio de IPC de Electron. */
-function cleanError(e: unknown): string {
+export function cleanError(e: unknown): string {
   return e instanceof Error ? e.message.replace(IPC_WRAPPER, '').trim() : String(e)
 }
 
 /** Une carpeta + nombre con el separador de la ruta (\ en Windows, / en el resto). */
-function joinPath(dir: string, name: string): string {
+export function joinPath(dir: string, name: string): string {
   const sep = dir.includes('\\') ? '\\' : '/'
   return dir.endsWith(sep) ? dir + name : dir + sep + name
 }

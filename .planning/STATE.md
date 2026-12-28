@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-07-08)
 Phase: Milestone v1.3 complete
 Plan: —
 Status: Awaiting next milestone
-Last activity: 2026-11-03 — Completed quick task 261103-mcp: memoria para IA (servidor MCP con concurrencia segura)
+Last activity: 2026-12-28 — Completed quick task 261228-agt: agente sobre las notas
 
 ## Performance Metrics
 
@@ -111,6 +111,7 @@ None yet.
 | 260710-ovf | Drag & drop en el árbol lateral: mover notas/carpetas a otras carpetas o a la raíz (HTML5 nativo, reusa vault.rename, remap de pestañas, colisiones en español) | 2026-07-10 | 8338483 | [260710-ovf-arrastrar-documentos-a-otras-carpetas-de](./quick/260710-ovf-arrastrar-documentos-a-otras-carpetas-de/) |
 | 260908-syn | Sincronizar con la nube: GitService.sync trae e integra la rama remota (ff / merge diff3 / fallback conservador, copias "(versión de la nube)" en conflicto) antes de pushear; evento git-pulled recarga la UI | 2026-09-08 | — | [260908-syn-sincronizar-con-la-nube-trae-e-integra-ant](./quick/260908-syn-sincronizar-con-la-nube-trae-e-integra-ant/) |
 | 261103-mcp | Memoria para IA: servidor MCP por stdio, candado entre procesos por bóveda, concurrencia optimista (expected_version), commits acotados con autor de la IA, aviso a la app y Ajustes → Memoria para IA | 2026-11-03 | — | [261103-mcp-memoria-para-ia-servidor-mcp-con-concurrencia](./quick/261103-mcp-memoria-para-ia-servidor-mcp-con-concurrencia/) |
+| 261228-agt | Agente sobre las notas: panel de chat que reusa en proceso las herramientas del servidor MCP; protocolo de herramientas en texto (OpenRouter y CLIs); cada cambio es una versión de "Geode (IA)" | 2026-12-28 | — | [261228-agt-agente-sobre-las-notas](./quick/261228-agt-agente-sobre-las-notas/) |
 
 ## Deferred Items
 
