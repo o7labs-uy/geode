@@ -6,6 +6,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+### Agregado
+- **Agente sobre las notas** (Ctrl+Shift+A o el robot de la barra izquierda): busca en lenguaje natural, responde citando las notas y las crea, edita, mueve o archiva si se lo pedís. Funciona con OpenRouter y con las suscripciones a Claude, ChatGPT y Gemini. Cada cambio queda como una versión con autor "Geode (IA)".
+- **Mover a otro cuaderno**: clic derecho en una nota o carpeta para llevarla a otro cuaderno, existente o nuevo, con su historial y las imágenes que usa. Un cuaderno nuevo se puede respaldar en GitHub en el mismo paso.
+
 ## [1.0.1] - 2026-11-03
 
 ### Cambiado

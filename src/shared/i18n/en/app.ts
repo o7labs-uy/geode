@@ -58,6 +58,21 @@ export const app: Record<string, string> = {
     'Create a note or a folder with the actions in this section’s header.',
   'Mostrar en el explorador': 'Show in file explorer',
   Duplicar: 'Duplicate',
+  'Mover a otro cuaderno…': 'Move to another notebook…',
+  'Mover "{name}" a otro cuaderno': 'Move "{name}" to another notebook',
+  'Cuaderno de destino': 'Destination notebook',
+  'Crear y mover': 'Create and move',
+  'Respaldar en GitHub (repositorio privado)': 'Back up to GitHub (private repository)',
+  '"{vault}" quedó respaldado en GitHub': '"{vault}" is backed up to GitHub',
+  'Se movió, pero "{vault}" no se pudo respaldar en GitHub. Abrilo y activá su respaldo para reintentar.':
+    'Moved, but "{vault}" couldn’t be backed up to GitHub. Open it and turn on its backup to try again.',
+  'Se mueve con su historial y las imágenes que usa. Los enlaces desde notas que se quedan acá dejarán de funcionar.':
+    'It moves with its history and the images it uses. Links from notes that stay here will stop working.',
+  'Este cuaderno conserva las versiones anteriores en su historial, y un agente con acceso a él todavía puede leerlas.':
+    'This notebook keeps the earlier versions in its history, and an agent with access to it can still read them.',
+  Mover: 'Move',
+  'Moviendo…': 'Moving…',
+  'Se movió "{name}" a "{vault}"': 'Moved "{name}" to "{vault}"',
   Renombrar: 'Rename',
   Eliminar: 'Delete',
 

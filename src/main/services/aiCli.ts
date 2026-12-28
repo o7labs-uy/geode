@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
-import type { AiCliStatus, AiEngineTest, CliEngine, NamedVersion } from '@shared/ipc'
+import type { AgentTurn, AiCliStatus, AiEngineTest, CliEngine, NamedVersion } from '@shared/ipc'
 import { CLI_ENGINES, CLI_SPECS, isValidModelName } from '@shared/aiEngines'
 import { t } from '@shared/i18n'
 import {
@@ -49,13 +49,22 @@ export function buildCliPrompt(system: string, user: string): string {
 
 /**
  * Argumentos del modo no interactivo de cada CLI (el pedido va por stdin).
- * `model` vacío o inválido = el predeterminado del programa.
+ * `model` vacío o inválido = el predeterminado del programa. `isolated` (agente)
+ * apaga en Claude Code sus propias herramientas, MCPs y hooks del usuario: ahí el
+ * texto incluye notas enteras, y solo debe poder actuar a través de Geode. Codex ya
+ * corre en solo lectura y Gemini no aprueba acciones en modo no interactivo.
  */
-export function cliArgs(engine: CliEngine, outFile: string, model?: string | null): string[] {
+export function cliArgs(engine: CliEngine, outFile: string, model?: string | null, isolated = false): string[] {
   const m = model && isValidModelName(model) ? model : null
   switch (engine) {
     case 'claude':
-      return ['-p', '--output-format', 'text', ...(m ? ['--model', m] : [])]
+      return [
+        '-p',
+        '--output-format',
+        'text',
+        ...(isolated ? ['--strict-mcp-config', '--setting-sources', 'project', '--tools', ''] : []),
+        ...(m ? ['--model', m] : [])
+      ]
     case 'codex':
       // "-" = leer el pedido de stdin. Sandbox de solo lectura: no debe tocar nada.
       return [
@@ -249,7 +258,7 @@ interface RunResult {
 
 /** Comillas para cmd.exe (en Windows los CLIs de npm son .cmd y requieren shell). */
 function quoteWinArg(a: string): string {
-  return /[\s"&|<>^]/.test(a) ? `"${a.replace(/"/g, '""')}"` : a
+  return a === '' || /[\s"&|<>^]/.test(a) ? `"${a.replace(/"/g, '""')}"` : a
 }
 
 function killTree(child: ReturnType<typeof spawn>): void {
@@ -335,6 +344,8 @@ export interface RunCliOptions {
   /** Modelo a pedirle al CLI (null/ausente = el predeterminado del programa). */
   model?: string | null
   timeoutMs?: number
+  /** Sin herramientas ni configuración propias del CLI (ver cliArgs). */
+  isolated?: boolean
   /** Solo para tests: ejecutable a usar en lugar del oficial. */
   bin?: string
 }
@@ -352,7 +363,7 @@ export async function runCli(
   const dir = await mkdtemp(join(tmpdir(), 'geode-ai-'))
   try {
     const outFile = join(dir, 'respuesta.txt')
-    const res = await runProcess(opts.bin ?? CLI_SPECS[engine].bin, cliArgs(engine, outFile, opts.model), {
+    const res = await runProcess(opts.bin ?? CLI_SPECS[engine].bin, cliArgs(engine, outFile, opts.model, opts.isolated), {
       input: buildCliPrompt(system, user),
       cwd: dir,
       timeoutMs: opts.timeoutMs ?? DEFAULT_TIMEOUT_MS,
@@ -440,6 +451,16 @@ export class CliProvider implements AiTextProvider {
   async generateText(instruction: string, selection: string, before: string): Promise<string> {
     return runCli(this.engine, `${WRITER_PROMPT}\n- ${writerLanguageDefault()}`, writerUserMessage(instruction, selection, before), {
       model: this.model
+    })
+  }
+
+  /** Los CLIs reciben un solo texto: la conversación va transcripta entera en cada vuelta. */
+  converse(system: string, turns: AgentTurn[], signal?: AbortSignal): Promise<string> {
+    const talk = turns.map((m) => `### ${m.role === 'user' ? 'USUARIO' : 'AGENTE'}\n${m.text}`).join('\n\n')
+    return runCli(this.engine, `${system}\n\nAbajo va la conversación. Escribí solo tu próximo mensaje como AGENTE, sin encabezado.`, talk, {
+      signal,
+      model: this.model,
+      isolated: true
     })
   }
 }

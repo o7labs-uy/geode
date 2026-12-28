@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import { mkdir, open, readdir, readFile, rm, stat, type FileHandle } from 'node:fs/promises'
 import { join, resolve, sep } from 'node:path'
-import git, { TREE, type MergeDriverCallback } from 'isomorphic-git'
+import git, { TREE, type MergeDriverCallback, type TreeEntry } from 'isomorphic-git'
 import http from 'isomorphic-git/http/node'
 import { createPatch, diffLines } from 'diff'
 import diff3Merge from 'diff3'
@@ -336,6 +336,119 @@ export class GitService {
     )
   }
 
+  /**
+   * Trae `paths` (ya copiados al working dir de `dir`) desde el cuaderno `srcDir`
+   * CON su historial: por cada versión del origen (línea actual) en la que cambiaron,
+   * crea acá un commit con el mensaje, autor y fecha originales, y encima el commit
+   * `message` con el estado final. La fecha del COMMITTER es la de ahora: marca
+   * cuándo entró a este cuaderno, y es la que ordena el grafo.
+   *
+   * Cada versión traída = árbol actual de este cuaderno + esa versión de `paths`.
+   * Así "Volver aquí" sobre una de ellas nunca borra el resto del cuaderno.
+   */
+  async importPaths(dir: string, srcDir: string, paths: string[], message: string): Promise<string> {
+    return withVaultLock(
+      dir,
+      async () => {
+        const head = await this.headOid(dir)
+        if (head && !(await this.currentBranch(dir))) {
+          await this.createBranch(dir, head, '', { noCheckout: true })
+        }
+        const now = Math.floor(Date.now() / 1000)
+        const committer = { ...this.author(), timestamp: now, timezoneOffset: new Date().getTimezoneOffset() }
+        const cache = {}
+        const baseTree = head ? (await git.readCommit({ fs, dir, oid: head })).commit.tree : null
+        // Versiones que ya están acá (la nota va y vuelve): no se duplican.
+        const idOf = (c: { message: string; author: { name: string; timestamp: number } }): string =>
+          `${c.author.timestamp}|${c.author.name}|${c.message}`
+        const known = new Set(head ? (await git.log({ fs, dir, ref: head })).map((c) => idOf(c.commit)) : [])
+
+        // Del más viejo al más nuevo: `log` nunca emite un padre antes que su hijo
+        // en una línea, y los merges sólo cuentan si difieren de todos sus padres.
+        const log = (await git.log({ fs, dir: srcDir, ref: 'HEAD' })).reverse()
+        const entriesByCommit = new Map<string, (TreeEntry | null)[]>()
+        const keyOf = (es: (TreeEntry | null)[] | undefined): string => (es ?? []).map((e) => e?.oid ?? '').join()
+        for (const { oid } of log) {
+          entriesByCommit.set(oid, await Promise.all(paths.map((p) => this.entryAt(srcDir, oid, p, cache))))
+        }
+
+        const copied = new Set<string>()
+        let tip = head
+        let lastKey = ''
+        for (const { oid, commit } of log) {
+          const entries = entriesByCommit.get(oid)!
+          const key = keyOf(entries)
+          if (entries.every((e) => e === null) || key === lastKey) continue
+          if (commit.parent.some((p) => keyOf(entriesByCommit.get(p)) === key)) continue
+          lastKey = key
+          if (known.has(idOf(commit))) continue
+          let tree = baseTree
+          for (const [i, entry] of entries.entries()) {
+            if (!entry) continue
+            await this.copyObject(srcDir, dir, entry, copied)
+            tree = await this.putEntry(dir, tree, paths[i].split('/'), entry)
+          }
+          tip = await git.writeCommit({
+            fs,
+            dir,
+            commit: { message: commit.message, tree: tree!, parent: tip ? [tip] : [], author: commit.author, committer }
+          })
+        }
+
+        const files = [...(await this.headBlobs(srcDir)).keys()].filter((f) =>
+          paths.some((p) => f === p || f.startsWith(`${p}/`))
+        )
+        if (files.length > 0) await git.add({ fs, dir, filepath: files })
+        // La rama se mueve recién acá, de una sola vez: si algo falló antes, no cambió nada.
+        return git.commit({ fs, dir, message, author: this.author(), parent: tip ? [tip] : [] })
+      },
+      { owner: 'geode:import' }
+    )
+  }
+
+  /** Entrada (archivo o carpeta) de `path` en un commit, o null si no existía. */
+  private async entryAt(dir: string, oid: string, path: string, cache: object): Promise<TreeEntry | null> {
+    const i = path.lastIndexOf('/')
+    try {
+      const { tree } = await git.readTree({ fs, dir, oid, filepath: i < 0 ? undefined : path.slice(0, i), cache })
+      return tree.find((e) => e.path === path.slice(i + 1)) ?? null
+    } catch (e) {
+      const code = (e as { code?: string })?.code
+      if (code === 'NotFoundError' || code === 'ObjectTypeError') return null // la carpeta no existía
+      throw e
+    }
+  }
+
+  /** Copia un blob o un árbol completo de un repo a otro (mismo contenido, mismo oid). */
+  private async copyObject(srcDir: string, dir: string, entry: TreeEntry, done: Set<string>): Promise<void> {
+    if (done.has(entry.oid)) return
+    if (entry.type === 'tree') {
+      const { tree } = await git.readTree({ fs, dir: srcDir, oid: entry.oid })
+      for (const e of tree) await this.copyObject(srcDir, dir, e, done)
+      await git.writeTree({ fs, dir, tree })
+    } else if (entry.type === 'blob') {
+      await git.writeBlob({ fs, dir, blob: (await git.readBlob({ fs, dir: srcDir, oid: entry.oid })).blob })
+    }
+    done.add(entry.oid)
+  }
+
+  /** Árbol `treeOid` con `entry` puesta en `parts` (crea las carpetas intermedias). Devuelve su oid. */
+  private async putEntry(dir: string, treeOid: string | null, parts: string[], entry: TreeEntry): Promise<string> {
+    const tree = treeOid ? (await git.readTree({ fs, dir, oid: treeOid })).tree : []
+    const [name, ...rest] = parts
+    const old = tree.find((e) => e.path === name)
+    const next: TreeEntry =
+      rest.length === 0
+        ? { ...entry, path: name }
+        : {
+            mode: '040000',
+            path: name,
+            type: 'tree',
+            oid: await this.putEntry(dir, old?.type === 'tree' ? old.oid : null, rest, entry)
+          }
+    return git.writeTree({ fs, dir, tree: [...tree.filter((e) => e.path !== name), next] })
+  }
+
   /** Oid de blob git de un contenido (la "versión" de una nota para el MCP). */
   async blobOid(content: string | Uint8Array): Promise<string> {
     const object = typeof content === 'string' ? Buffer.from(content, 'utf8') : content
@@ -530,6 +643,7 @@ export class GitService {
     const branchNames = await git.listBranches({ fs, dir })
     const branchMeta = await this.readBranchMeta(dir)
     const commitsMap = new Map<string, GitCommitNode>()
+    const committedAt = new Map<string, number>()
     const branches: { name: string; tip: string; base?: string }[] = []
 
     for (const name of branchNames) {
@@ -543,6 +657,7 @@ export class GitService {
       }
       for (const c of log) {
         if (!commitsMap.has(c.oid)) {
+          committedAt.set(c.oid, c.commit.committer.timestamp)
           commitsMap.set(c.oid, {
             oid: c.oid,
             message: c.commit.message.trim(),
@@ -576,7 +691,9 @@ export class GitService {
     // Orden de visualización (más nuevo primero) y asignación de columnas por
     // topología del DAG, para que ramas y merges se vean aunque la rama de
     // trabajo ya se haya cerrado tras el merge.
-    const commits = [...commitsMap.values()].sort((a, b) => b.timestamp - a.timestamp)
+    // Se ordena por la fecha del COMMITTER: las versiones traídas de otro cuaderno
+    // (importPaths) conservan su fecha original pero entraron después que sus padres.
+    const commits = [...commitsMap.values()].sort((a, b) => committedAt.get(b.oid)! - committedAt.get(a.oid)!)
 
     // Tips que sembramos como carriles: solo los "hoja" (los que NO son ancestros
     // de otro tip). Así una rama que apunta a un commit INTERIOR de otra no

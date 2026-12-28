@@ -1,4 +1,4 @@
-import type { AiModel, AiUsage, NamedVersion } from '@shared/ipc'
+import type { AgentTurn, AiModel, AiUsage, NamedVersion } from '@shared/ipc'
 import { getLocale, t } from '@shared/i18n'
 
 /**
@@ -97,6 +97,8 @@ export interface AiTextProvider {
   generateMessage(diff: string): Promise<string>
   generateNamedVersion(diff: string, signal?: AbortSignal): Promise<NamedVersion>
   generateText(instruction: string, selection: string, before: string): Promise<string>
+  /** Próximo mensaje de una conversación (lo usa el agente, ver services/agent.ts). */
+  converse(system: string, turns: AgentTurn[], signal?: AbortSignal): Promise<string>
 }
 
 /** Mensaje de usuario del asistente de escritura (selección o contexto previo). */
@@ -230,6 +232,15 @@ export class OpenRouterProvider implements AiMessageProvider, AiTextProvider {
     )
   }
 
+  converse(system: string, turns: AgentTurn[], signal?: AbortSignal): Promise<string> {
+    return this.chat(
+      [{ role: 'system', content: system }, ...turns.map((m) => ({ role: m.role, content: m.text }))],
+      8000,
+      0.2,
+      signal
+    )
+  }
+
   /**
    * Dictado: transcribe un WAV (base64) con un modelo que acepte audio de
    * entrada (`input_audio` de OpenRouter). Temperatura 0: transcripción literal,
@@ -323,9 +334,9 @@ export async function listOpenRouterModels(key: string): Promise<AiModel[]> {
  * puede cruzar al usuario: `mapAiError` clasifica y devuelve SIEMPRE un Error
  * nuevo con copy amigable, sin relanzar el crudo. Imita el precedente de
  * `mapBackupError` (v1.2). La IA es opcional: el mensaje deja claro que se puede
- * seguir a mano.
+ * seguir a mano. `fallback` reemplaza el mensaje genérico final.
  */
-export function mapAiError(e: unknown): Error {
+export function mapAiError(e: unknown, fallback?: string): Error {
   const msg = e instanceof Error ? e.message : typeof e === 'string' ? e : ''
   const lower = msg.toLowerCase()
 
@@ -363,7 +374,7 @@ export function mapAiError(e: unknown): Error {
 
   // Cualquier otro fallo: genérico, sin filtrar el crudo del proveedor.
   return new Error(
-    t('La sugerencia de IA no está disponible en este momento. Podés escribir el nombre y la descripción a mano.')
+    fallback ?? t('La sugerencia de IA no está disponible en este momento. Podés escribir el nombre y la descripción a mano.')
   )
 }
 

@@ -38,6 +38,7 @@ export const IPC = {
   vaultDelete: 'geode:vault-delete',
   vaultReveal: 'geode:vault-reveal',
   vaultDuplicate: 'geode:vault-duplicate',
+  vaultMoveTo: 'geode:vault-move-to',
   vaultRemove: 'geode:vault-remove',
   vaultCreateNoteAt: 'geode:vault-create-note-at',
   vaultSearch: 'geode:vault-search',
@@ -94,6 +95,9 @@ export const IPC = {
   aiSetCliModel: 'geode:ai-set-cli-model',
   aiDetectClis: 'geode:ai-detect-clis',
   aiTestEngine: 'geode:ai-test-engine',
+  aiAgentAsk: 'geode:ai-agent-ask',
+  aiAgentCancel: 'geode:ai-agent-cancel',
+  aiAgentStep: 'geode:ai-agent-step',
   dictationCommand: 'geode:dictation-command',
   dictationStatus: 'geode:dictation-status',
   dictationGetShortcut: 'geode:dictation-get-shortcut',
@@ -111,6 +115,7 @@ export const IPC = {
   pluginsSetEnabled: 'geode:plugins-set-enabled',
   pluginsReadSource: 'geode:plugins-read-source',
   vaultEnableBackup: 'geode:vault-enable-backup',
+  vaultBackupOther: 'geode:vault-backup-other',
   backupOnboardingGet: 'geode:backup-onboarding-get',
   backupOnboardingSet: 'geode:backup-onboarding-set',
   backupOpenSignup: 'geode:backup-open-signup',
@@ -218,9 +223,10 @@ export interface VaultApi {
    * siembra `Bienvenida.md`, la commitea como primera versión y fija el cuaderno
    * como activo. Sin `location` usa Documentos/Geode. `location` tiene que venir
    * de `pickLocation` (el main rechaza rutas que no eligió el usuario). Un nombre
-   * vacío o ilegal cae al fallback "Cuaderno".
+   * vacío o ilegal cae al fallback "Cuaderno". Con `open: false` sólo lo crea y lo
+   * suma a la lista: el cuaderno activo no cambia.
    */
-  createLocal(name: string, location?: string): Promise<VaultInfo | null>
+  createLocal(name: string, location?: string, open?: boolean): Promise<VaultInfo | null>
   /** Carpeta por defecto donde se crean los cuadernos nuevos (Documentos/Geode). */
   defaultLocation(): Promise<string>
   /** Abre el selector nativo para elegir DÓNDE crear un cuaderno (no lo crea). null si se cancela. */
@@ -243,6 +249,12 @@ export interface VaultApi {
   revealInExplorer(path: string): Promise<void>
   /** Duplica una nota o carpeta con nombre libre y devuelve el nodo nuevo. */
   duplicate(path: string): Promise<TreeNode>
+  /**
+   * Mueve una nota o carpeta a otro cuaderno conocido (`root`), en la misma ruta,
+   * con su historial y sus adjuntos. Lanza si allá ya existe: nunca pisa. El
+   * cuaderno de origen conserva sus propias versiones pasadas.
+   */
+  moveToVault(path: string, root: string): Promise<void>
   /**
    * Da de baja una bóveda: la quita de knownVaults y, si fromDisk, envía su carpeta
    * a la papelera del SO (recuperable). Devuelve la bóveda activa resultante
@@ -477,6 +489,8 @@ export interface BackupOnboarding {
 export interface BackupApi {
   /** Habilita el respaldo del vault actual (device flow + createRepo + push). */
   enable(): Promise<GithubConfig>
+  /** Crea el repo privado de otro cuaderno conocido (no el abierto) y lo sube. */
+  enableFor(root: string): Promise<void>
   /** Estado actual del onboarding de respaldo. */
   getOnboarding(): Promise<BackupOnboarding>
   /** Persiste el nuevo estado del onboarding y devuelve el snapshot resultante. */
@@ -603,6 +617,24 @@ export interface AiUsage {
   limit: number | null
 }
 
+/** Un mensaje de la conversación con el agente. */
+export interface AgentTurn {
+  role: 'user' | 'assistant'
+  text: string
+}
+
+/** Algo que hizo el agente mientras resolvía un pedido (se muestra en el chat). */
+export interface AgentStep {
+  /** Herramienta usada (nombres del servidor MCP, p. ej. "search_notes"). */
+  tool: string
+  /** Consulta o ruta sobre la que actuó ('' si no aplica). */
+  target: string
+  /** true si modifica notas. */
+  write: boolean
+  /** false si falló (el agente suele corregirse y reintentar). */
+  ok: boolean
+}
+
 export interface AiApi {
   getConfig(): Promise<AiConfig>
   /** Guarda la API key (cifrada en el main). Devuelve la config actualizada. */
@@ -632,6 +664,16 @@ export interface AiApi {
   detectClis(): Promise<AiCliStatus[]>
   /** Hace una consulta mínima con el motor para verificar que responde. */
   testEngine(engine: AiEngine): Promise<AiEngineTest>
+  /**
+   * Le pide algo al agente (busca, lee y modifica notas). El último turno es el
+   * pedido; `activeNote` es "esta nota". Devuelve la respuesta en Markdown, o null
+   * si se canceló. Un solo pedido a la vez.
+   */
+  askAgent(turns: AgentTurn[], activeNote: string | null): Promise<string | null>
+  /** Detiene el pedido en curso. Lo que ya cambió queda versionado. */
+  cancelAgent(): Promise<void>
+  /** Avisa cada paso del agente mientras trabaja. */
+  onAgentStep(cb: (step: AgentStep) => void): () => void
 }
 
 // ── Dictado por voz (atajo global) ──────────────────────────────────────────

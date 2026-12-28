@@ -85,6 +85,7 @@ Geode es una app de escritorio para tomar notas en **Markdown**, en archivos com
 - **Diagramas Mermaid** integrados.
 - **Respaldo en la nube** gratis en un repositorio privado de GitHub, con **sync entre computadoras** que resuelve conflictos sin perder nada.
 - **Plugins** de la comunidad, **aislados** del resto de la app.
+- **Agente sobre tus notas**: preguntá en lenguaje natural ("¿a cuánto quedó el precio?") y responde citando las notas, o pedile cambios. Cada cambio es una versión que podés deshacer.
 - **Memoria para IA**: conectá Claude, Cursor u otro asistente por **MCP** y usá tu bóveda como su memoria. Cada cambio de la IA queda versionado y se puede deshacer ([más](docs/MCP.md)).
 - **Tema claro y oscuro**, interfaz en **español e inglés**.
 - **Fórmulas LaTeX** (`$…$`, `$$…$$`) con KaTeX incluido, con botones en la barra de formato; **notas al pie**, **favoritas** y **exportar a PDF**.
@@ -171,6 +172,7 @@ npm run dev
 | `Ctrl+P` | Paleta de comandos |
 | `Ctrl+O` | Abrir una nota por su nombre |
 | `Ctrl+Shift+F` | Buscar en todas las notas (`#etiqueta`, `estado:pendiente`, `fecha:>2026-01-01`) |
+| `Ctrl+Shift+A` | Preguntarle al agente |
 | `Ctrl+Shift+D` | Abrir la nota de hoy |
 | `Ctrl+Alt+Espacio` | Dictar (empezar / terminar), desde cualquier app |
 | `Ctrl+\` | Dividir el editor |
@@ -183,10 +185,12 @@ npm run dev
 
 ### IA (opcional)
 
-Geode puede usar IA para describir versiones, ayudarte a escribir y transcribir dictados. Está apagada por defecto y nada se manda a la IA sin que lo pidas. En **Ajustes → Inteligencia artificial** elegís el motor:
+Geode puede usar IA para buscar y trabajar sobre tus notas (el agente), describir versiones, ayudarte a escribir y transcribir dictados. Está apagada por defecto y nada se manda a la IA sin que lo pidas. En **Ajustes → Inteligencia artificial** elegís el motor:
 
 - **OpenRouter** con **tu propia clave**: pagás por uso, elegís entre cientos de modelos y el gasto se ve en la barra de estado.
 - **Tu suscripción** a Claude, ChatGPT o Gemini, a través de su programa oficial ([Claude Code](https://docs.anthropic.com/claude-code), [Codex CLI](https://github.com/openai/codex) o [Gemini CLI](https://github.com/google-gemini/gemini-cli)) instalado y con la sesión iniciada en tu computadora. Geode no ve ni guarda tus credenciales: ejecuta ese programa con el pedido y lee la respuesta.
+
+El agente lee las notas que necesita para cada pedido y se las manda al motor elegido. Con OpenRouter, cada pedido puede hacer varias llamadas al modelo.
 
 El dictado por voz necesita OpenRouter, porque esos programas no entienden audio.
 
