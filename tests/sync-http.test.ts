@@ -80,7 +80,7 @@ beforeAll(async () => {
 afterAll(async () => {
   if (!backend) return
   server.close()
-  await rm(root, { recursive: true, force: true })
+  await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
 })
 
 it.skipIf(!backend)('dos computadoras se sincronizan por la nube sin perder nada', async () => {
@@ -125,4 +125,37 @@ it.skipIf(!backend)('dos computadoras se sincronizan por la nube sin perder nada
   await g.sync(A, url, 't')
   expect(await note(A)).toBe('uno (B2)\ndos\n')
   expect(await note(A, 'Nota (versión de la nube).md')).toBe('uno (A2)\ndos\n')
+}, 60_000)
+
+it.skipIf(!backend)('un archivo que dejó otro programa entra en el historial y llega a la nube', async () => {
+  const g = new GitService()
+  const dir = join(root, 'C')
+  const bare = join(root, 'afuera.git')
+  execFileSync('git', ['init', '-q', '--bare', '-b', 'main', bare])
+  execFileSync('git', ['-C', bare, 'config', 'http.receivepack', 'true'])
+  const cloud = url.replace('remote.git', 'afuera.git')
+  const file = 'Bandeja/2026-12-28 16.05 Zoom.md'
+  const inCloud = (): string => execFileSync('git', ['-C', bare, 'show', `main:${file}`]).toString()
+
+  await mkdir(dir)
+  await g.ensureRepo(dir)
+  await g.setRemote(dir, cloud)
+  await writeFile(join(dir, 'Nota.md'), 'mía\n')
+  await g.commit(dir, 'inicio')
+  await g.sync(dir, cloud, 't')
+
+  // Nadie le avisa a Geode: el archivo solo aparece en la carpeta, con saltos de Windows.
+  await mkdir(join(dir, 'Bandeja'))
+  await writeFile(join(dir, file), '**16:05 Zoom:** Arrancamos\r\n')
+  const oid = await g.commit(dir, 'automática') // lo que hace el guardado automático
+  expect(oid).not.toBeNull()
+  expect(await g.noteHistory(dir, file)).toHaveLength(1)
+  await g.sync(dir, cloud, 't')
+  expect(inCloud()).toBe('**16:05 Zoom:** Arrancamos\r\n')
+
+  // El otro programa sigue escribiendo, con el mismo largo y en el mismo segundo.
+  await writeFile(join(dir, file), '**16:05 Zoom:** Terminamos\r\n')
+  expect(await g.commit(dir, 'automática')).not.toBeNull()
+  await g.sync(dir, cloud, 't')
+  expect(inCloud()).toBe('**16:05 Zoom:** Terminamos\r\n')
 }, 60_000)

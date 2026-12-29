@@ -34,7 +34,7 @@ describe('runAgent', () => {
     await writeFile(join(dir, 'Reunión.md'), 'Decidimos cobrar 20 por mes\n')
     await git.commit(dir, 'inicio')
   })
-  afterEach(() => rm(dir, { recursive: true, force: true }))
+  afterEach(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
 
   /** Modelo de mentira: devuelve las respuestas en orden y guarda lo que recibió. */
   function run(replies: string[], signal?: AbortSignal) {
@@ -105,4 +105,12 @@ it('Claude Code corre sin herramientas propias cuando lo usa el agente', () => {
   const args = cliArgs('claude', '/tmp/x', null, true)
   expect(args[args.indexOf('--tools') + 1]).toBe('')
   expect(args).toContain('--strict-mcp-config')
+})
+
+it('Codex y Gemini también corren sin herramientas propias', () => {
+  const codex = cliArgs('codex', '/tmp/x', null, true)
+  expect(codex).toEqual(expect.arrayContaining(['--ignore-user-config', 'features.shell_tool=false', 'web_search=disabled']))
+  expect(codex.at(-1)).toBe('-')
+  const gemini = cliArgs('gemini', '/tmp/x', null, true, '/tmp/p.toml')
+  expect(gemini[gemini.indexOf('--policy') + 1]).toBe('/tmp/p.toml')
 })

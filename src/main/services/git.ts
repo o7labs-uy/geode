@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import { mkdir, open, readdir, readFile, rm, stat, type FileHandle } from 'node:fs/promises'
-import { join, resolve, sep } from 'node:path'
+import { join, relative, resolve, sep } from 'node:path'
 import git, { TREE, type MergeDriverCallback, type TreeEntry } from 'isomorphic-git'
 import http from 'isomorphic-git/http/node'
 import { createPatch, diffLines } from 'diff'
@@ -328,12 +328,32 @@ export class GitService {
         if (head && !(await this.currentBranch(dir))) {
           await this.createBranch(dir, head, '', { noCheckout: true })
         }
-        if (toAdd.length > 0) await git.add({ fs, dir, filepath: toAdd })
-        for (const filepath of toRemove) await git.remove({ fs, dir, filepath })
-        return git.commit({ fs, dir, message, author: author ?? this.author() })
+        try {
+          if (toAdd.length > 0) await git.add({ fs, dir, filepath: toAdd })
+          for (const filepath of toRemove) await git.remove({ fs, dir, filepath })
+          return await git.commit({ fs, dir, message, author: author ?? this.author() })
+        } catch (e) {
+          // El index vuelve a HEAD: si quien llama deshace sus archivos, no deben
+          // colarse en la próxima versión.
+          for (const filepath of [...toAdd, ...toRemove]) await git.resetIndex({ fs, dir, filepath }).catch(() => {})
+          throw e
+        }
       },
       { owner: 'geode:commit-paths' }
     )
+  }
+
+  /**
+   * Versiona lo pendiente de una nota o de todo lo que hay en una carpeta. Va ANTES
+   * de borrar: lo que nunca tuvo versión no se podría recuperar del historial.
+   * Compara sin mayúsculas: en Windows `bandeja/x.md` y `Bandeja/x.md` son el mismo
+   * archivo, y versionar uno de más no pierde nada.
+   */
+  async commitUnder(dir: string, path: string, message: string): Promise<string | null> {
+    const abs = this.resolveInside(dir, path)
+    const rel = relative(dir, abs).replace(/\\/g, '/').toLowerCase()
+    const pending = (await this.changes(dir)).filter((p) => `${p.toLowerCase()}/`.startsWith(`${rel}/`))
+    return pending.length > 0 ? this.commitPaths(dir, pending, message) : null
   }
 
   /**

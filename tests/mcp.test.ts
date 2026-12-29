@@ -25,7 +25,7 @@ beforeEach(async () => {
   store.setAiAuthor({ name: 'Test (IA)', email: 'ia@geode.local' })
 })
 afterEach(async () => {
-  await rm(dir, { recursive: true, force: true })
+  await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
 })
 
 describe('MemoryStore', () => {

@@ -8,7 +8,7 @@ import { t } from '@shared/i18n'
 export type NewNotebookMode = 'local' | 'clone' | 'create'
 
 // Electron envuelve los rejects de IPC como "Error invoking remote method '<canal>': Error: <msg>".
-const IPC_WRAPPER = /^Error invoking remote method '[^']*':\s*(?:[A-Za-z]+Error:\s*)?/
+const IPC_WRAPPER = /^Error invoking remote method '[^']*':\s*(?:[A-Za-z]*Error:\s*)?/
 
 /** Mensaje de error sin el envoltorio de IPC de Electron. */
 export function cleanError(e: unknown): string {

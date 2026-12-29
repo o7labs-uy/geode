@@ -64,7 +64,7 @@ async function isStale(path: string): Promise<boolean> {
 }
 
 /** Intenta crear el candado. true si lo ganó. */
-async function tryAcquire(path: string, owner: string): Promise<boolean> {
+async function tryAcquire(path: string, owner: string, retries = 20): Promise<boolean> {
   try {
     const fh = await open(path, 'wx')
     try {
@@ -74,8 +74,13 @@ async function tryAcquire(path: string, owner: string): Promise<boolean> {
     }
     return true
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e
-    return false
+    const code = (e as NodeJS.ErrnoException).code
+    if (code === 'EEXIST') return false
+    // En Windows, abrir un candado que otro está borrando justo ahora da EPERM: se
+    // reintenta un rato corto (medio segundo) para no esconder una falta de permisos real.
+    if (code !== 'EPERM' || process.platform !== 'win32' || retries === 0) throw e
+    await new Promise((r) => setTimeout(r, POLL_MS))
+    return tryAcquire(path, owner, retries - 1)
   }
 }
 

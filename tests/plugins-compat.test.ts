@@ -26,7 +26,7 @@ beforeAll(async () => {
   await plugin('raro', { apiVersion: '2' })
 })
 afterAll(async () => {
-  await rm(userData, { recursive: true, force: true })
+  await rm(userData, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
 })
 
 describe('compatibilidad de plugins', () => {

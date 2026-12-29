@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -16,7 +16,7 @@ beforeEach(async () => {
   await git.ensureRepo(dir)
 })
 afterEach(async () => {
-  await rm(dir, { recursive: true, force: true })
+  await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
 })
 
 describe('GitService', () => {
@@ -38,6 +38,16 @@ describe('GitService', () => {
     expect(second).not.toBe(first)
     expect(await git.readAt(dir, first!, 'Nota.md')).toBe('aaaa')
     expect(await git.readAt(dir, second!, 'Nota.md')).toBe('bbbb')
+  })
+
+  it('commitUnder versiona solo lo pendiente de la ruta, para poder borrarla sin perderla', async () => {
+    await mkdir(join(dir, 'Bandeja'))
+    await writeFile(join(dir, 'Bandeja', 'a.md'), 'recién llegada')
+    await writeFile(join(dir, 'Bandeja.md'), 'otra')
+    const oid = (await git.commitUnder(dir, 'bandeja', 'antes de borrar'))!
+    expect(await git.readAt(dir, oid, 'Bandeja/a.md')).toBe('recién llegada')
+    expect(await git.changes(dir)).toEqual(['Bandeja.md'])
+    expect(await git.commitUnder(dir, 'Bandeja/a.md', 'nada nuevo')).toBeNull()
   })
 
   it('readAtOrNull devuelve null si la nota no existía en ese commit', async () => {

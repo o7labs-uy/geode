@@ -103,6 +103,9 @@ import {
   pushedForVault,
   withPushedForVault
 } from './services/settings'
+import { moveInInboxConfig } from './services/inbox'
+import { setupInbox } from './inboxWatcher'
+import { displayName } from '@shared/links'
 import { listPlugins, openPluginsDir, readPluginSource } from './services/plugins'
 import { VAULT_SCHEME, mimeFor } from '@shared/attachments'
 import { PLUGIN_SCHEME_PRIVILEGES, registerPluginSandboxProtocol } from './pluginSandbox'
@@ -910,8 +913,19 @@ function registerIpcHandlers(): void {
   )
   ipcMain.handle(IPC.vaultCreateNote, (_e, dir: string) => vault.createNote(dir))
   ipcMain.handle(IPC.vaultCreateFolder, (_e, dir: string) => vault.createFolder(dir))
-  ipcMain.handle(IPC.vaultRename, (_e, from: string, to: string) => vault.rename(from, to))
-  ipcMain.handle(IPC.vaultDelete, (_e, path: string) => vault.deletePath(path))
+  ipcMain.handle(IPC.vaultRename, async (_e, from: string, to: string) => {
+    const node = await vault.rename(from, to)
+    // Ya se renombró: un ajuste que no se pudo guardar no lo convierte en error.
+    await moveInInboxConfig(vault, from, to).catch((e) => console.warn('[bandeja] ajustes sin actualizar:', e))
+    return node
+  })
+  ipcMain.handle(IPC.vaultDelete, async (_e, path: string) => {
+    const root = requireRoot()
+    // Primero una versión: si no se pudo guardar, no se borra.
+    const oid = await gitService.commitUnder(root, path, t('Antes de eliminar "{name}"', { name: displayName(path) }))
+    await vault.deletePath(path)
+    if (oid) void autoPushAfterCommit(root)
+  })
   // La ruta se resuelve con vault.absPath (validada por resolveInside): nunca se
   // pasa una ruta cruda del renderer al shell del SO.
   ipcMain.handle(IPC.vaultReveal, (_e, path: string) => {
@@ -1649,6 +1663,26 @@ app.whenReady().then(async () => {
   await restoreLastVault()
   createWindow()
   startExternalChangeWatcher()
+  setupInbox({
+    vault,
+    git: gitService,
+    // Solo los errores del motor se traducen acá; los de la bandeja ya vienen en claro.
+    converse: async (system, turns, signal) => {
+      const { engine, provider } = await textProvider()
+      try {
+        return await provider.converse(system, turns, signal)
+      } catch (e) {
+        console.warn('[bandeja] falló la IA:', e instanceof Error ? e.message : e)
+        if (isCliEngine(engine)) throw mapCliError(engine, e)
+        throw mapAiError(e, t('La IA no pudo leer el archivo. Revisá el modelo y el saldo en Ajustes → IA y probá de nuevo.'))
+      }
+    },
+    aiReady: async () => {
+      const c = await aiConfig()
+      return c.enabled && c.ready
+    },
+    backup: autoPushAfterCommit
+  })
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()

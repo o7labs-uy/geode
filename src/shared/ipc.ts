@@ -52,6 +52,12 @@ export const IPC = {
   vaultExportPdf: 'geode:vault-export-pdf',
   vaultOpenExternal: 'geode:vault-open-external',
   vaultExternalChange: 'geode:vault-external-change',
+  inboxState: 'geode:inbox-state',
+  inboxSetConfig: 'geode:inbox-set-config',
+  inboxPropose: 'geode:inbox-propose',
+  inboxSuggest: 'geode:inbox-suggest',
+  inboxApply: 'geode:inbox-apply',
+  inboxChanged: 'geode:inbox-changed',
   mcpInfo: 'geode:mcp-info',
   gitCommit: 'geode:git-commit',
   gitGraph: 'geode:git-graph',
@@ -617,6 +623,113 @@ export interface AiUsage {
   limit: number | null
 }
 
+/** Carpeta del cuaderno que el usuario marcó como proyecto. */
+export interface InboxProject {
+  /** Ruta de la carpeta dentro del cuaderno, con '/'. */
+  path: string
+  /** De qué se trata ('' = sin descripción); se le pasa a la IA. */
+  description: string
+}
+
+/**
+ * Cómo tratar un archivo de la bandeja: entero, a una carpeta (`file`), o como
+ * algo que se habló, separado en una nota por proyecto (`transcript`).
+ */
+export type InboxMode = 'file' | 'transcript'
+
+/** Carpetas que usa la bandeja (rutas dentro del cuaderno, con '/'). */
+export interface InboxConfig {
+  /** Donde otros programas dejan los archivos. */
+  inbox: string
+  /** Cómo tratar los archivos cuando se ordenan solos (`auto`). Si no, lo elige el usuario en cada uno. */
+  mode: InboxMode
+  /** Donde queda el original de una transcripción, una sola vez. */
+  transcripts: string
+  /** Subcarpeta de las notas dentro de cada proyecto ('' = en el proyecto mismo). */
+  notesDir: string
+  projects: InboxProject[]
+  /** Ordenar sin preguntar, según `mode`, cuando no hay nada dudoso. */
+  auto: boolean
+}
+
+/** Un archivo que espera en la bandeja. */
+export interface InboxItem {
+  path: string
+  /** Cambia si cambia el archivo (otro programa puede seguir escribiéndolo). */
+  version: string
+  /** Primera línea con texto. */
+  preview: string
+  /** Cuándo llegó (ms). */
+  arrived: number
+}
+
+export interface InboxState {
+  /** Cuaderno al que pertenece. */
+  root: string
+  config: InboxConfig
+  items: InboxItem[]
+}
+
+/** Propuesta para una versión puntual del archivo. */
+export interface InboxDraft {
+  version: string
+  /** Fecha que llevan las notas (AAAA-MM-DD). */
+  date: string
+  proposal: InboxProposal
+}
+
+/** A qué proyecto parece ir un archivo entero. null = no está claro. */
+export interface InboxSuggestion {
+  version: string
+  project: string | null
+}
+
+/** Mover el archivo entero, sin tocarlo, a una carpeta del cuaderno ('' = la raíz). */
+export interface InboxMove {
+  folder: string
+}
+
+export interface InboxApi {
+  state(): Promise<InboxState | null>
+  setConfig(config: InboxConfig): Promise<InboxState>
+  /** Le pide a la IA cómo repartir el archivo. No escribe nada; repetirlo sin cambios no vuelve a llamarla. */
+  propose(file: string): Promise<InboxDraft>
+  /** Le pide a la IA a qué proyecto va el archivo entero. Mismas garantías que `propose`. */
+  suggest(file: string): Promise<InboxSuggestion>
+  /** Crea las notas y guarda el original, o mueve el archivo entero. Falla si cambió desde `version`. */
+  apply(file: string, version: string, action: InboxProposal | InboxMove): Promise<InboxResult>
+  /** Llegó, cambió o salió un archivo, o cambiaron los ajustes. */
+  onChange(cb: (state: InboxState) => void): () => void
+}
+
+/** Lo que quedó guardado al procesar un archivo de la bandeja. */
+export interface InboxResult {
+  /** Rutas de las notas creadas (ninguna si se movió entero). */
+  notes: string[]
+  /** Ruta nueva del archivo. */
+  saved: string
+}
+
+/** Clase de tema: "Para hacer", "Se hizo" o "Se dijo". */
+export type InboxTopicKind = 'todo' | 'done' | 'said'
+
+/** Algo que se habló en un archivo de la bandeja. */
+export interface InboxTopic {
+  kind: InboxTopicKind
+  text: string
+  /** Quién lo hace, tal como figura en el archivo; null si no está claro. */
+  who: string | null
+  /** Ruta del proyecto; null = "Sin decidir". */
+  project: string | null
+}
+
+/** Lo que propone la IA para un archivo de la bandeja. Todavía no se escribió nada. */
+export interface InboxProposal {
+  topics: InboxTopic[]
+  /** Título sugerido para la nota de cada proyecto (ruta → título, sin fecha). */
+  titles: Record<string, string>
+}
+
 /** Un mensaje de la conversación con el agente. */
 export interface AgentTurn {
   role: 'user' | 'assistant'
@@ -844,6 +957,7 @@ export interface GeodeApi {
   getAppInfo(): Promise<AppInfo>
   window: WindowApi
   vault: VaultApi
+  inbox: InboxApi
   git: GitApi
   ai: AiApi
   github: GithubApi

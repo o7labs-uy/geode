@@ -113,7 +113,7 @@ describe.skipIf(process.platform === 'win32')('aiCli: ejecución', () => {
   })
 
   afterAll(async () => {
-    await rm(dir, { recursive: true, force: true })
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   })
 
   it('le pasa el modelo elegido al CLI', async () => {

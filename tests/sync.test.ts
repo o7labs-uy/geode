@@ -39,7 +39,7 @@ beforeEach(async () => {
   await cp(A, B, { recursive: true }) // "clonar" en la otra computadora
 })
 afterEach(async () => {
-  await rm(root, { recursive: true, force: true })
+  await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
 })
 
 describe('sync entre computadoras', () => {
@@ -108,7 +108,7 @@ describe('sync entre computadoras', () => {
   it('una imagen cambiada en las dos computadoras conserva los bytes de ambas', async () => {
     await writeFile(join(A, 'foto.png'), Buffer.from([0x89, 0x50, 0, 1]))
     await git.commit(A, 'img base')
-    await cp(join(A, '.git'), join(B, '.git'), { recursive: true, force: true })
+    await cp(join(A, '.git'), join(B, '.git'), { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
     await writeFile(join(B, 'foto.png'), Buffer.from([0x89, 0x50, 0, 1]))
     const local = Buffer.from([0x89, 0x50, 0, 0xaa, 0xff])
     const cloud = Buffer.from([0x89, 0x50, 0, 0xbb, 0xfe, 0x00])

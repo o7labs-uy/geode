@@ -39,7 +39,7 @@ import logoUrl from '../../../resources/logo.svg'
 // texto con fetch same-origin y se inyecta inline en el srcdoc de cada iframe; el
 // iframe conserva connect-src 'none' (los plugins de terceros no tienen red).
 import iframeRuntimeUrl from '../iframe-runtime/runtime.iife.js?url'
-import type { AiConfig, AiUsage, AppInfo, BackupOnboarding, GitGraph, GithubConfig, ObsidianConfig, TreeNode, VaultInfo } from '@shared/ipc'
+import type { AiConfig, AiUsage, AppInfo, BackupOnboarding, GitGraph, GithubConfig, InboxState, ObsidianConfig, TreeNode, VaultInfo } from '@shared/ipc'
 import { type EditorContext, type EditorHandle } from './editor/CodeMirrorEditor'
 import { suppressNextEditorAutoFocus } from './editor/focusControl'
 import { PaneView } from './PaneView'
@@ -66,6 +66,8 @@ import {
 import { FileTree } from './FileTree'
 import { VaultSwitcher } from './VaultSwitcher'
 import { SidebarSection } from './SidebarSection'
+import { InboxPanel } from './InboxPanel'
+import type { InboxHost } from './InboxView'
 import { ActivityBar } from './ActivityBar'
 import { BranchSwitcher } from './BranchSwitcher'
 import { BranchDialog } from './BranchDialog'
@@ -81,7 +83,7 @@ import { TimeTravelBanner } from './TimeTravelBanner'
 import { entryLabel, relativeDate } from './time/labels'
 import { NewVaultDialog, type NewNotebookMode } from './NewVaultDialog'
 import { CommitDialog } from './CommitDialog'
-import { SettingsModal } from './SettingsModal'
+import { SettingsModal, type Section as SettingsSection } from './SettingsModal'
 import { BackupCard } from './BackupCard'
 import { BackupWizard } from './BackupWizard'
 import { BackupButton } from './BackupButton'
@@ -185,7 +187,10 @@ export function App(): JSX.Element {
   // Modo Avanzado: revela las superficies git (toolbar, grafo, ramas, paleta).
   // Default false ⇒ experiencia sin jerga git (fail-safe ante error IPC).
   const [advanced, setAdvanced] = useState(false)
-  const [settingsOpen, setSettingsOpen] = useState(false)
+  /** Ajustes abiertos: `true`, o la sección con la que se abren. */
+  const [settingsOpen, setSettingsOpen] = useState<boolean | SettingsSection>(false)
+  /** Bandeja de entrada del cuaderno abierto (null = todavía no se leyó). */
+  const [inbox, setInbox] = useState<InboxState | null>(null)
   const [commitChanges, setCommitChanges] = useState<string[] | null>(null)
   // Commit desde el cual crear una rama (abre el diálogo de nombre); null = cerrado.
   const [branchFrom, setBranchFrom] = useState<string | null>(null)
@@ -288,6 +293,7 @@ export function App(): JSX.Element {
   headOidRef.current = graph?.head.oid ?? null
   /** Todos los archivos del árbol (notas + imágenes): resuelven y autocompletan `[[...]]`. */
   const allFiles = useMemo(() => flattenPaths(tree), [tree])
+  const allFolders = useMemo(() => folderPaths(tree), [tree])
   const allFilesRef = useRef(allFiles)
   allFilesRef.current = allFiles
   // Cambió el árbol (crear/borrar/renombrar, incluso por fuera de Geode): los
@@ -1335,14 +1341,24 @@ export function App(): JSX.Element {
     // está, dando falsa sensación de borrado. Cerramos el diálogo sin tocar disco.
     // El guard recorre notas Y carpetas (pathExistsInTree): así también valida el
     // borrado de carpetas, que flattenPaths ignora por diseño (solo hojas/notas).
-    if (!pathExistsInTree(tree, node.path)) return
-    await window.geode.vault.delete(node.path)
+    // La bandeja tiene su propia lista, que puede ir por delante del árbol.
+    if (!pathExistsInTree(tree, node.path) && !inbox?.items.some((i) => i.path === node.path)) return
+    try {
+      await flushAll() // lo recién tecleado también queda en la versión previa al borrado
+      await window.geode.vault.delete(node.path)
+    } catch (e) {
+      console.error('[vault] no se pudo eliminar:', e)
+      setToast(t('No se pudo eliminar "{name}". Probá de nuevo.', { name: node.name }))
+      return
+    }
+    setInbox((s) => s && { ...s, items: s.items.filter((i) => i.path !== node.path && !i.path.startsWith(`${node.path}/`)) })
     setPanes((prev) => removePathEverywhere(prev, node.path))
     setSelected((s) =>
       s && (s.path === node.path || s.path.startsWith(`${node.path}/`)) ? null : s
     )
     await refreshTree()
-  }, [pendingDelete, tree, refreshTree])
+    void refreshGraph()
+  }, [pendingDelete, tree, inbox, flushAll, refreshTree, refreshGraph])
 
   /** Tras un cambio de working tree (checkout/merge/rama): cierra las tabs de notas
    *  que ya no existen y recarga el contenido de todos los paneles desde disco. */
@@ -1446,6 +1462,44 @@ export function App(): JSX.Element {
       () => setToast(t('Se movió, pero "{vault}" no se pudo respaldar en GitHub. Abrilo y activá su respaldo para reintentar.', { vault: target.name }))
     )
   }, [flushAll, syncPanesToTree, refreshTree, refreshGraph, refreshVaults])
+
+  // Bandeja: se lee al abrir el cuaderno y después avisa el main (llegó, cambió o salió un archivo).
+  const vaultRoot = vault?.root
+  useEffect(() => {
+    setInbox(null)
+    if (!vaultRoot) return
+    let live = true
+    const adopt = (state: InboxState | null): void => {
+      if (live && state?.root === vaultRoot) setInbox(state)
+    }
+    window.geode.inbox.state().then(adopt).catch(() => {})
+    const off = window.geode.inbox.onChange((state) => {
+      adopt(state)
+      // El archivo también es parte del cuaderno: el explorador lo muestra sin esperar al foco.
+      if (state.root !== vaultRoot) return
+      void refreshGithub()
+      if (previewOidRef.current == null) void refreshTree()
+    })
+    return () => {
+      live = false
+      off()
+    }
+  }, [vaultRoot, refreshTree, refreshGithub])
+
+  /** Confirma un archivo de la bandeja y abre la primera nota (o el original). Si falla lanza: lo muestra la vista. */
+  const applyInbox: InboxHost['apply'] = useCallback(async (file, version, action) => {
+    await flushAll() // se pueden reescribir enlaces en notas abiertas
+    const { notes, saved } = await window.geode.inbox.apply(file, version, action)
+    const next = await refreshTree(null)
+    // Primero se abre y después se cierra la pestaña del original: un panel vacío se poda y no habría dónde abrir.
+    await openNoteAt(notes[0] ?? saved)
+    syncPanesToTree(next)
+    setBacklinksKey((k) => k + 1)
+    void refreshGraph()
+    void refreshGithub()
+    if (notes.length === 0) setToast(t('Se guardó en {folder}.', { folder: parentDir(saved) || t('Sin carpeta') }))
+    else setToast(notes.length === 1 ? t('Se creó 1 nota.') : t('Se crearon {n} notas.', { n: notes.length }))
+  }, [flushAll, syncPanesToTree, refreshTree, openNoteAt, refreshGraph, refreshGithub])
 
   /** Abre el diálogo de "Guardar versión" si hay cambios pendientes. */
   const openCommitDialog = useCallback(async () => {
@@ -1676,6 +1730,16 @@ export function App(): JSX.Element {
   // Se puede mergear si la rama actual tiene una base a la cual integrar.
   const canMerge = !!graph?.branches.find((b) => b.name === graph.head.branch)?.base
   const aiReady = !!aiConfig && aiConfig.enabled && aiConfig.ready
+
+  const inboxHost: InboxHost | null = inbox && {
+    state: inbox,
+    folders: allFolders,
+    aiReady,
+    paused: settingsOpen !== false,
+    apply: applyInbox,
+    openSettings: setSettingsOpen,
+    onAiUsed: () => void refreshAiUsage()
+  }
 
   // Flag único "esta bóveda tiene respaldo activo" (STAT-01): exige la cuenta
   // conectada (global) Y el origin PROPIO de la bóveda (per-vault, CR-01). No
@@ -2129,6 +2193,7 @@ export function App(): JSX.Element {
               />
             </SidebarSection>
           )}
+
           <SidebarSection id="notas" title={t('EXPLORADOR')} flex actions={notesActions}>
             {tree.length > 0 ? (
               // Contenedor que llena el alto: un click en su zona vacía (fuera de
@@ -2237,14 +2302,32 @@ export function App(): JSX.Element {
             </div>
           </SidebarSection>
 
-          <VaultSwitcher
-            current={vault}
-            vaults={vaults}
-            onSwitch={(root) => void switchVault(root)}
-            onManage={() => void openVault()}
-            onNew={(mode) => setNewVaultOpen(mode)}
-            onRemove={(v) => setRemoveVaultTarget(v)}
-          />
+          <div className="sidebar-bottom">
+            {inbox && (
+              <SidebarSection
+                id="bandeja"
+                title={t('BANDEJA')}
+                count={{ value: inbox.items.length, label: t('{n} sin ordenar', { n: inbox.items.length }) }}
+              >
+                <InboxPanel
+                  items={inbox.items}
+                  folder={inbox.config.inbox}
+                  openPath={openPath}
+                  disabled={previewOid != null}
+                  onOpen={(p) => void openNote(p)}
+                  onDelete={(p) => deleteNode({ name: p.split('/').pop() ?? p, path: p, isDir: false })}
+                />
+              </SidebarSection>
+            )}
+            <VaultSwitcher
+              current={vault}
+              vaults={vaults}
+              onSwitch={(root) => void switchVault(root)}
+              onManage={() => void openVault()}
+              onNew={(mode) => setNewVaultOpen(mode)}
+              onRemove={(v) => setRemoveVaultTarget(v)}
+            />
+          </div>
         </aside>
 
         <div
@@ -2287,6 +2370,7 @@ export function App(): JSX.Element {
               onNotify={setToast}
               onOpenTag={(t) => commandApiRef.current.openTag(t)}
               useWikilinks={!!obsidianCfg?.useWikilinks}
+              inbox={inboxHost}
             />
           </div>
         </main>
@@ -2567,6 +2651,7 @@ export function App(): JSX.Element {
 
       {settingsOpen && (
         <SettingsModal
+          initialSection={typeof settingsOpen === 'string' ? settingsOpen : undefined}
           onClose={() => { setSettingsOpen(false); void refreshGithub(); void refreshAiUsage(); void refreshAdvanced() }}
           onConfigChange={setAiConfig}
         />
@@ -2732,6 +2817,11 @@ function flattenPaths(nodes: TreeNode[]): string[] {
     }
   }
   return out
+}
+
+/** Todas las carpetas de un árbol. */
+function folderPaths(nodes: TreeNode[]): string[] {
+  return nodes.flatMap((n) => (n.isDir ? [n.path, ...folderPaths(n.children ?? [])] : []))
 }
 
 /** true si `target` existe en el árbol como nota O como carpeta (recursivo).

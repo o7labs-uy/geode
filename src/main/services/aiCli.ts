@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import type { AgentTurn, AiCliStatus, AiEngineTest, CliEngine, NamedVersion } from '@shared/ipc'
@@ -39,6 +39,9 @@ const MAX_OUTPUT = 2 * 1024 * 1024
 /** Indicación corta para Gemini CLI: el pedido completo le llega por stdin. */
 const GEMINI_DIRECTIVE = 'Seguí las instrucciones del texto recibido y devolvé solo la respuesta pedida.'
 
+/** Política de Gemini CLI que niega toda herramienta, propia o de un MCP. */
+const GEMINI_NO_TOOLS = '[[rule]]\ntoolName = "*"\ndecision = "deny"\npriority = 999\n'
+
 /**
  * Los CLIs no tienen un canal separado para el "system prompt" que funcione igual
  * en los tres, así que mandamos instrucciones + entrada en un solo texto.
@@ -49,12 +52,13 @@ export function buildCliPrompt(system: string, user: string): string {
 
 /**
  * Argumentos del modo no interactivo de cada CLI (el pedido va por stdin).
- * `model` vacío o inválido = el predeterminado del programa. `isolated` (agente)
- * apaga en Claude Code sus propias herramientas, MCPs y hooks del usuario: ahí el
- * texto incluye notas enteras, y solo debe poder actuar a través de Geode. Codex ya
- * corre en solo lectura y Gemini no aprueba acciones en modo no interactivo.
+ * `model` vacío o inválido = el predeterminado del programa. `isolated` (agente y
+ * bandeja) apaga las herramientas y los MCPs propios de cada CLI: ahí el texto
+ * incluye notas o transcripciones enteras, y solo debe poder actuar Geode. Una
+ * versión vieja del CLI que no conozca estas opciones falla, en vez de correr con
+ * herramientas. En Gemini lo hace la política que `runCli` deja en `policyFile`.
  */
-export function cliArgs(engine: CliEngine, outFile: string, model?: string | null, isolated = false): string[] {
+export function cliArgs(engine: CliEngine, outFile: string, model?: string | null, isolated = false, policyFile = ''): string[] {
   const m = model && isValidModelName(model) ? model : null
   switch (engine) {
     case 'claude':
@@ -73,6 +77,9 @@ export function cliArgs(engine: CliEngine, outFile: string, model?: string | nul
         '--skip-git-repo-check',
         '--sandbox',
         'read-only',
+        ...(isolated
+          ? ['--ignore-user-config', '-c', 'features.shell_tool=false', '-c', 'features.view_image=false', '-c', 'web_search=disabled']
+          : []),
         '--color',
         'never',
         '--output-last-message',
@@ -80,7 +87,7 @@ export function cliArgs(engine: CliEngine, outFile: string, model?: string | nul
         '-'
       ]
     case 'gemini':
-      return [...(m ? ['--model', m] : []), '-p', GEMINI_DIRECTIVE]
+      return [...(m ? ['--model', m] : []), ...(isolated ? ['--policy', policyFile, '-e', 'none'] : []), '-p', GEMINI_DIRECTIVE]
   }
 }
 
@@ -363,7 +370,9 @@ export async function runCli(
   const dir = await mkdtemp(join(tmpdir(), 'geode-ai-'))
   try {
     const outFile = join(dir, 'respuesta.txt')
-    const res = await runProcess(opts.bin ?? CLI_SPECS[engine].bin, cliArgs(engine, outFile, opts.model, opts.isolated), {
+    const policyFile = join(dir, 'sin-herramientas.toml')
+    if (engine === 'gemini' && opts.isolated) await writeFile(policyFile, GEMINI_NO_TOOLS)
+    const res = await runProcess(opts.bin ?? CLI_SPECS[engine].bin, cliArgs(engine, outFile, opts.model, opts.isolated, policyFile), {
       input: buildCliPrompt(system, user),
       cwd: dir,
       timeoutMs: opts.timeoutMs ?? DEFAULT_TIMEOUT_MS,
