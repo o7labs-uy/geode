@@ -2193,22 +2193,6 @@ export function App(): JSX.Element {
               />
             </SidebarSection>
           )}
-          {inbox && (
-            <SidebarSection
-              id="bandeja"
-              title={t('BANDEJA')}
-              count={{ value: inbox.items.length, label: t('{n} sin ordenar', { n: inbox.items.length }) }}
-            >
-              <InboxPanel
-                items={inbox.items}
-                folder={inbox.config.inbox}
-                openPath={openPath}
-                disabled={previewOid != null}
-                onOpen={(p) => void openNote(p)}
-                onDelete={(p) => deleteNode({ name: p.split('/').pop() ?? p, path: p, isDir: false })}
-              />
-            </SidebarSection>
-          )}
 
           <SidebarSection id="notas" title={t('EXPLORADOR')} flex actions={notesActions}>
             {tree.length > 0 ? (
@@ -2318,14 +2302,32 @@ export function App(): JSX.Element {
             </div>
           </SidebarSection>
 
-          <VaultSwitcher
-            current={vault}
-            vaults={vaults}
-            onSwitch={(root) => void switchVault(root)}
-            onManage={() => void openVault()}
-            onNew={(mode) => setNewVaultOpen(mode)}
-            onRemove={(v) => setRemoveVaultTarget(v)}
-          />
+          <div className="sidebar-bottom">
+            {inbox && (
+              <SidebarSection
+                id="bandeja"
+                title={t('BANDEJA')}
+                count={{ value: inbox.items.length, label: t('{n} sin ordenar', { n: inbox.items.length }) }}
+              >
+                <InboxPanel
+                  items={inbox.items}
+                  folder={inbox.config.inbox}
+                  openPath={openPath}
+                  disabled={previewOid != null}
+                  onOpen={(p) => void openNote(p)}
+                  onDelete={(p) => deleteNode({ name: p.split('/').pop() ?? p, path: p, isDir: false })}
+                />
+              </SidebarSection>
+            )}
+            <VaultSwitcher
+              current={vault}
+              vaults={vaults}
+              onSwitch={(root) => void switchVault(root)}
+              onManage={() => void openVault()}
+              onNew={(mode) => setNewVaultOpen(mode)}
+              onRemove={(v) => setRemoveVaultTarget(v)}
+            />
+          </div>
         </aside>
 
         <div

@@ -9,7 +9,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 ### Agregado
 - **Agente sobre las notas** (Ctrl+Shift+A o el robot de la barra izquierda): busca en lenguaje natural, responde citando las notas y las crea, edita, mueve o archiva si se lo pedís. Funciona con OpenRouter y con las suscripciones a Claude, ChatGPT y Gemini. Cada cambio queda como una versión con autor "Geode (IA)".
 - **Mover a otro cuaderno**: clic derecho en una nota o carpeta para llevarla a otro cuaderno, existente o nuevo, con su historial y las imágenes que usa. Un cuaderno nuevo se puede respaldar en GitHub en el mismo paso.
-- **Bandeja de entrada**: lo que otros programas dejen en la carpeta "Bandeja" aparece arriba del explorador. Vos decidís cómo tratar cada archivo: moverlo entero a una carpeta (la IA sugiere el proyecto) o, si es una transcripción, separarlo en una nota por proyecto, con el original guardado una sola vez en "Transcripciones". Lo dudoso no se adivina. La IA no se usa hasta que elegís. En Ajustes → Bandeja se puede activar que se ordene sin preguntar.
+- **Bandeja de entrada**: lo que otros programas dejen en la carpeta "Bandeja" aparece abajo de la barra lateral, junto a Cuadernos. Vos decidís cómo tratar cada archivo: moverlo entero a una carpeta (la IA sugiere el proyecto) o, si es una transcripción, separarlo en una nota por proyecto, con el original guardado una sola vez en "Transcripciones". Lo dudoso no se adivina. La IA no se usa hasta que elegís. En Ajustes → Bandeja se puede activar que se ordene sin preguntar.
 
 ### Corregido
 - Los archivos de la bandeja se pueden eliminar desde su propia lista (con el botón o la tecla Supr).

@@ -526,14 +526,18 @@ body.resizing-col {
 }
 
 /* ── Selector de bóvedas (disclosure en flujo, ABAJO del sidebar) ────────── */
+/* Bandeja y Cuadernos: anclados juntos al fondo del sidebar SIEMPRE, aunque las
+   demás secciones estén colapsadas y no llenen el alto. */
+.sidebar-bottom {
+  flex: 0 0 auto;
+  margin-top: auto;
+}
+
 /* column-reverse: el trigger queda pegado al borde inferior y, al abrir, el
    menú (que va después en el DOM) se despliega HACIA ARRIBA en flujo, empujando
    la sección de notas — sin overlay ni popover flotante. */
 .vault-header {
   flex: 0 0 auto;
-  /* Anclado al fondo del sidebar SIEMPRE (aunque las secciones estén colapsadas
-     y no llenen el alto): así "Bóvedas" no sube al colapsar NOTAS. */
-  margin-top: auto;
   display: flex;
   /* Orden normal (trigger arriba, lista abajo) para que abra igual que las
      secciones — título arriba, contenido abajo. Al estar anclado al fondo, el
