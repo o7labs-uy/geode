@@ -1,5 +1,5 @@
-import { BrowserWindow, ipcMain } from 'electron'
-import { readFile } from 'node:fs/promises'
+import { BrowserWindow, ipcMain, shell } from 'electron'
+import { mkdir, readFile } from 'node:fs/promises'
 import { IPC, type ExternalChange, type InboxDraft, type InboxMode, type InboxMove, type InboxProject, type InboxProposal, type InboxResult, type InboxState, type InboxSuggestion } from '@shared/ipc'
 import { t } from '@shared/i18n'
 import type { Converse } from './services/agent'
@@ -120,6 +120,12 @@ export function setupInbox({ vault, git, converse, aiReady, backup }: InboxDeps)
   ipcMain.handle(IPC.inboxApply, async (_e, file: unknown, version: unknown, action: unknown) =>
     apply(await current(), String(file), String(version), checkAction(action))
   )
+  ipcMain.handle(IPC.inboxOpenFolder, async () => {
+    const v = await current()
+    const dir = v.absPath((await getInboxConfig(v)).inbox)
+    await mkdir(dir, { recursive: true })
+    if (await shell.openPath(dir)) throw new Error(t('No se pudo abrir la carpeta de la bandeja'))
+  })
 
   /** Lo que el modo automático ya intentó: si quedó esperando o falló, no se le vuelve a pedir a la IA. */
   const tried = new Set<string>()

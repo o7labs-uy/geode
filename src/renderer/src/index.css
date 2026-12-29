@@ -4140,6 +4140,7 @@ kbd {
 .inbox-item.active .inbox-item-name { color: var(--accent); }
 .inbox-item-time { color: var(--muted); font-size: 11.5px; }
 /* El botón de eliminar ocupa el lugar de la hora al pasar el mouse o enfocarlo. */
+.inbox-folder { margin: 6px 0 8px; color: var(--text); overflow-wrap: anywhere; user-select: text; }
 .inbox-row { position: relative; }
 .inbox-row .node-del { position: absolute; top: 5px; right: 8px; }
 .inbox-row:hover .inbox-item:enabled .inbox-item-time,

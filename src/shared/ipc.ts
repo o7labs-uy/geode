@@ -57,6 +57,7 @@ export const IPC = {
   inboxPropose: 'geode:inbox-propose',
   inboxSuggest: 'geode:inbox-suggest',
   inboxApply: 'geode:inbox-apply',
+  inboxOpenFolder: 'geode:inbox-open-folder',
   inboxChanged: 'geode:inbox-changed',
   mcpInfo: 'geode:mcp-info',
   gitCommit: 'geode:git-commit',
@@ -698,6 +699,8 @@ export interface InboxApi {
   suggest(file: string): Promise<InboxSuggestion>
   /** Crea las notas y guarda el original, o mueve el archivo entero. Falla si cambió desde `version`. */
   apply(file: string, version: string, action: InboxProposal | InboxMove): Promise<InboxResult>
+  /** Abre la carpeta de la bandeja en el explorador del sistema; la crea si no existe. */
+  openFolder(): Promise<void>
   /** Llegó, cambió o salió un archivo, o cambiaron los ajustes. */
   onChange(cb: (state: InboxState) => void): () => void
 }

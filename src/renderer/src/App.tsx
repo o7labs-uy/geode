@@ -67,6 +67,7 @@ import { FileTree } from './FileTree'
 import { VaultSwitcher } from './VaultSwitcher'
 import { SidebarSection } from './SidebarSection'
 import { InboxPanel } from './InboxPanel'
+import { friendlyAiError } from './ai/friendlyError'
 import type { InboxHost } from './InboxView'
 import { ActivityBar } from './ActivityBar'
 import { BranchSwitcher } from './BranchSwitcher'
@@ -1731,6 +1732,9 @@ export function App(): JSX.Element {
   const canMerge = !!graph?.branches.find((b) => b.name === graph.head.branch)?.base
   const aiReady = !!aiConfig && aiConfig.enabled && aiConfig.ready
 
+  const openInboxFolder = (): void => {
+    window.geode.inbox.openFolder().catch((e) => host.notify(friendlyAiError(e, t('No se pudo abrir la carpeta de la bandeja'))))
+  }
   const inboxHost: InboxHost | null = inbox && {
     state: inbox,
     folders: allFolders,
@@ -2308,13 +2312,24 @@ export function App(): JSX.Element {
                 id="bandeja"
                 title={t('BANDEJA')}
                 count={{ value: inbox.items.length, label: t('{n} sin ordenar', { n: inbox.items.length }) }}
+                actions={
+                  <button
+                    className="icon-btn"
+                    title={t('Abrir la carpeta de la bandeja')}
+                    aria-label={t('Abrir la carpeta de la bandeja')}
+                    onClick={openInboxFolder}
+                  >
+                    <FolderOpen size={14} />
+                  </button>
+                }
               >
                 <InboxPanel
                   items={inbox.items}
-                  folder={inbox.config.inbox}
+                  folder={[inbox.root, ...inbox.config.inbox.split('/')].join(inbox.root.includes('\\') ? '\\' : '/')}
                   openPath={openPath}
                   disabled={previewOid != null}
                   onOpen={(p) => void openNote(p)}
+                  onOpenFolder={openInboxFolder}
                   onDelete={(p) => deleteNode({ name: p.split('/').pop() ?? p, path: p, isDir: false })}
                 />
               </SidebarSection>

@@ -65,6 +65,7 @@ const api: GeodeApi = {
     propose: (file) => ipcRenderer.invoke(IPC.inboxPropose, file),
     suggest: (file) => ipcRenderer.invoke(IPC.inboxSuggest, file),
     apply: (file, version, action) => ipcRenderer.invoke(IPC.inboxApply, file, version, action),
+    openFolder: () => ipcRenderer.invoke(IPC.inboxOpenFolder),
     onChange: (cb) => {
       const handler = (_e: IpcRendererEvent, state: InboxState): void => cb(state)
       ipcRenderer.on(IPC.inboxChanged, handler)
