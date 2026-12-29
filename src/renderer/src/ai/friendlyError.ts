@@ -10,7 +10,7 @@
 // Prefijo que agrega Electron al serializar un reject de IPC. Quitamos el
 // "Error invoking remote method '<canal>':" y, si sigue, el "<Tipo>Error:"
 // que Electron antepone al mensaje real.
-const IPC_WRAPPER = /^Error invoking remote method '[^']*':\s*(?:[A-Za-z]+Error:\s*)?/
+const IPC_WRAPPER = /^Error invoking remote method '[^']*':\s*(?:[A-Za-z]*Error:\s*)?/
 
 export function friendlyAiError(e: unknown, fallback: string): string {
   if (!(e instanceof Error)) return fallback

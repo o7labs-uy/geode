@@ -2,6 +2,7 @@ import { Fragment } from 'react'
 import type { JSX, PointerEvent as ReactPointerEvent } from 'react'
 import type { Extension } from '@codemirror/state'
 import type { PaneLayout, DropZone } from './paneTree'
+import type { InboxHost } from './InboxView'
 import { EditorPane, type PaneHandle, type TabDrag } from './EditorPane'
 
 export interface PaneViewProps {
@@ -32,6 +33,7 @@ export interface PaneViewProps {
   onNotify: (message: string) => void
   onOpenTag: (tag: string) => void
   useWikilinks: boolean
+  inbox: InboxHost | null
 }
 
 /** Renderiza el árbol de paneles recursivamente: hojas = editores, splits =
@@ -66,6 +68,7 @@ export function PaneView(props: PaneViewProps): JSX.Element {
         onNotify={props.onNotify}
         onOpenTag={props.onOpenTag}
         useWikilinks={props.useWikilinks}
+        inbox={props.inbox}
       />
     )
   }

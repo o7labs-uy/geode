@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { JSX } from 'react'
-import { Check, RefreshCw, Cloud, Sparkles, Puzzle, FolderOpen, AlertTriangle, Clock, SlidersHorizontal, Monitor, Sun, Moon, Mic, KeyRound, Terminal, Copy, Keyboard, Brain, Languages } from 'lucide-react'
+import { Check, RefreshCw, Cloud, Sparkles, Puzzle, FolderOpen, AlertTriangle, Clock, SlidersHorizontal, Monitor, Sun, Moon, Mic, KeyRound, Terminal, Copy, Keyboard, Brain, Languages, Inbox } from 'lucide-react'
 import type {
   AiCliStatus,
   CliEngine,
@@ -18,17 +18,20 @@ import { getThemePref, setThemePref, type ThemePref } from './theme'
 import { LOCALES, getLocale, t, type LocalePref } from '@shared/i18n'
 import { tx } from './i18n'
 import { PREF_FORMAT_TOOLBAR, useBoolPref } from './prefs'
+import { InboxSettings } from './InboxSettings'
 import { McpSettings } from './McpSettings'
 import { ShortcutsSettings } from './ShortcutsSettings'
 import { labelOf, useShortcuts } from './shortcuts'
 
 interface SettingsModalProps {
+  /** Sección con la que se abre. */
+  initialSection?: Section
   onClose: () => void
   onConfigChange: (config: AiConfig) => void
 }
 
 /** Secciones del panel de ajustes (aside izquierdo). */
-type Section = 'general' | 'shortcuts' | 'ai' | 'mcp' | 'github' | 'plugins' | 'snapshots'
+export type Section = 'general' | 'inbox' | 'shortcuts' | 'ai' | 'mcp' | 'github' | 'plugins' | 'snapshots'
 
 /** USD por token → texto "$X/M" (por millón de tokens), o "gratis"/"—". */
 function perMillion(perToken: string | null): string {
@@ -41,8 +44,8 @@ function perMillion(perToken: string | null): string {
 }
 
 /** Ajustes de IA: API key de OpenRouter, modelo (con precios) y activación. */
-export function SettingsModal({ onClose, onConfigChange }: SettingsModalProps): JSX.Element {
-  const [section, setSection] = useState<Section>('ai')
+export function SettingsModal({ initialSection = 'ai', onClose, onConfigChange }: SettingsModalProps): JSX.Element {
+  const [section, setSection] = useState<Section>(initialSection)
   const [themePref, setThemePrefState] = useState<ThemePref>(getThemePref)
   const [langPref, setLangPref] = useState<LocalePref>('system')
   useEffect(() => {
@@ -291,6 +294,9 @@ export function SettingsModal({ onClose, onConfigChange }: SettingsModalProps): 
             <button className={section === 'general' ? 'active' : ''} onClick={() => setSection('general')}>
               <SlidersHorizontal size={15} /> {t('General')}
             </button>
+            <button className={section === 'inbox' ? 'active' : ''} onClick={() => setSection('inbox')}>
+              <Inbox size={15} /> {t('Bandeja')}
+            </button>
             <button className={section === 'shortcuts' ? 'active' : ''} onClick={() => setSection('shortcuts')}>
               <Keyboard size={15} /> {t('Atajos')}
             </button>
@@ -312,6 +318,8 @@ export function SettingsModal({ onClose, onConfigChange }: SettingsModalProps): 
           </nav>
 
           <div className="settings-content">
+            {section === 'inbox' && <InboxSettings />}
+
             {section === 'general' && (
               <section className="settings-section">
                 <h2><SlidersHorizontal size={18} /> {t('General')}</h2>

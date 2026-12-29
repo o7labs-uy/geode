@@ -8,6 +8,8 @@ export interface SidebarSectionProps {
   id: string
   /** Etiqueta de la cabecera, en mayúsculas (estilo VSCode-Explorer). */
   title: string
+  /** Contador siempre visible en la cabecera (0 o ausente = no se muestra). */
+  count?: { value: number; label: string }
   /** Acciones alineadas a la derecha de la cabecera; se revelan al hacer hover. */
   actions?: ReactNode
   /** Si el cuerpo crece para llenar el alto disponible del sidebar. */
@@ -29,6 +31,7 @@ export interface SidebarSectionProps {
 export function SidebarSection({
   id,
   title,
+  count,
   actions,
   flex,
   children
@@ -70,6 +73,7 @@ export function SidebarSection({
           )}
           <span className="sidebar-section-label">{title}</span>
         </button>
+        {count && count.value > 0 && <span className="sidebar-section-count" aria-label={count.label}>{count.value}</span>}
         {/* Las acciones solo existen cuando la sección está expandida. */}
         {!collapsed && actions && <div className="sidebar-section-actions">{actions}</div>}
       </div>

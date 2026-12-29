@@ -1,6 +1,6 @@
 import { dialog } from 'electron'
 import { cp, mkdir, readdir, readFile, rename, rm, stat } from 'node:fs/promises'
-import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path'
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { Backlink, SearchResult, TreeNode, VaultInfo } from '@shared/ipc'
 import { ATTACHMENTS_DIR, MAX_ATTACHMENT_BYTES, extOf, isAttachmentPath, isImagePath } from '@shared/attachments'
 import { extractTags, tagMatches } from '@shared/obsidian'
@@ -85,7 +85,8 @@ export class VaultService {
     if (!this.root) throw new Error(t('No hay cuaderno abierto'))
     const abs = resolve(this.root, relPath)
     const rel = relative(this.root, abs)
-    if (rel === '' || rel === '..' || rel.startsWith(`..${sep}`)) {
+    // `isAbsolute`: en Windows, la ruta relativa a otra unidad (`D:\x`) no empieza con `..`.
+    if (rel === '' || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
       throw new Error(t('Ruta fuera del cuaderno: {path}', { path: relPath }))
     }
     return abs

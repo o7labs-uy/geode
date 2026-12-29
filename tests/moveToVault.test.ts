@@ -32,7 +32,7 @@ beforeEach(async () => {
   await writeFile(join(a, 'Proy', 'Nota.md'), 'v2')
   await git.commit(a, 'segunda')
 })
-afterEach(() => rm(base, { recursive: true, force: true }))
+afterEach(() => rm(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
 
 describe('moveToVault', () => {
   it('mueve una nota con su historial, incluido lo no versionado', async () => {

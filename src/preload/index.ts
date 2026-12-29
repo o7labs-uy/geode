@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import { IPC, type AgentStep, type ExternalChange, type GeodeApi } from '@shared/ipc'
+import { IPC, type AgentStep, type ExternalChange, type GeodeApi, type InboxState } from '@shared/ipc'
 
 /**
  * Puente único hacia el renderer. Expone SOLO la superficie tipada `GeodeApi`;
@@ -57,6 +57,18 @@ const api: GeodeApi = {
       const handler = (_e: IpcRendererEvent, info: ExternalChange): void => cb(info)
       ipcRenderer.on(IPC.vaultExternalChange, handler)
       return () => ipcRenderer.removeListener(IPC.vaultExternalChange, handler)
+    }
+  },
+  inbox: {
+    state: () => ipcRenderer.invoke(IPC.inboxState),
+    setConfig: (config) => ipcRenderer.invoke(IPC.inboxSetConfig, config),
+    propose: (file) => ipcRenderer.invoke(IPC.inboxPropose, file),
+    suggest: (file) => ipcRenderer.invoke(IPC.inboxSuggest, file),
+    apply: (file, version, action) => ipcRenderer.invoke(IPC.inboxApply, file, version, action),
+    onChange: (cb) => {
+      const handler = (_e: IpcRendererEvent, state: InboxState): void => cb(state)
+      ipcRenderer.on(IPC.inboxChanged, handler)
+      return () => ipcRenderer.removeListener(IPC.inboxChanged, handler)
     }
   },
   mcp: {

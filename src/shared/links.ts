@@ -230,7 +230,7 @@ export function lineOf(text: string, offset: number): number {
  * recorta. '' si no queda nada usable (o si la selección ocupa varias líneas:
  * reemplazarla por un enlace se comería los saltos de línea).
  */
-export function linkTargetFromSelection(sel: string): string {
+export function linkTargetFromSelection(sel: string, max = 100): string {
   const text = sel.trim()
   if (!text || text.includes('\n')) return ''
   return text
@@ -238,6 +238,6 @@ export function linkTargetFromSelection(sel: string): string {
     .replace(/\s+/g, ' ')
     .trim()
     .replace(/[. ]+$/, '') // Windows no admite nombres que terminan en punto/espacio
-    .slice(0, 100)
+    .slice(0, max)
     .trim()
 }

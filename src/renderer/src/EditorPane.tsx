@@ -8,6 +8,7 @@ import { displayName, isNotePath } from '@shared/links'
 import type { LeafPane, DropZone } from './paneTree'
 import { CodeMirrorEditor, type EditorHandle } from './editor/CodeMirrorEditor'
 import { MarkdownPreview } from './MarkdownPreview'
+import { InboxView, type InboxHost } from './InboxView'
 import { FormatToolbar } from './FormatToolbar'
 import { TableEditor } from './TableEditor'
 import { writeTable, type TableAtCursor } from './editor/formatting'
@@ -71,6 +72,8 @@ export interface EditorPaneProps {
   onOpenTag: (tag: string) => void
   /** Bóveda de Obsidian con wikilinks: las imágenes pegadas se insertan como `![[x]]`. */
   useWikilinks: boolean
+  /** Bandeja de entrada: sus archivos se muestran como propuesta de notas, no en el editor. */
+  inbox: InboxHost | null
 }
 
 const AUTOSAVE_MS = 600
@@ -106,6 +109,9 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
   propsRef.current = props
   const previewRef = useRef(preview)
   previewRef.current = preview
+
+  const { inbox } = props
+  const inboxItem = props.previewOid == null ? inbox?.state.items.find((i) => i.path === pane.active) : undefined
 
   const flush = async (): Promise<void> => {
     // Nunca escribir a disco durante la preview del pasado (Pitfall 1, SOFT-05).
@@ -388,7 +394,7 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
         ))}
         {dragOverTab === pane.tabs.length && <span className="tab-drop-end" />}
         <div className="epane-tabbar-actions">
-          {pane.active && !isImagePath(pane.active) && (
+          {pane.active && !inboxItem && !isImagePath(pane.active) && (
             <button
               className={`icon-btn${preview ? ' active' : ''}`}
               title={preview ? t('Editar') : t('Vista previa')}
@@ -397,7 +403,7 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
               {preview ? <PenLine size={14} /> : <Eye size={14} />}
             </button>
           )}
-          {pane.active && isNotePath(pane.active) && !preview && (
+          {pane.active && !inboxItem && isNotePath(pane.active) && !preview && (
             <button
               className="icon-btn"
               title={t('Vista previa al lado (se actualiza mientras escribís)')}
@@ -422,7 +428,7 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
         </div>
       </div>
 
-      {showToolbar && pane.active && !ghost && !preview && !isAttachmentPath(pane.active) && props.previewOid == null && (
+      {showToolbar && pane.active && !inboxItem && !ghost && !preview && !isAttachmentPath(pane.active) && props.previewOid == null && (
         <FormatToolbar
           getEditor={() => editorRef.current}
           onAddProperty={() => setAddPropNonce((n) => n + 1)}
@@ -469,6 +475,18 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
                 {t('En el momento que estás viendo, «{name}» aún no había sido creada.', { name: tabName(pane.active) })}
               </p>
             </div>
+          ) : inbox && inboxItem ? (
+            <InboxView key={`${inbox.state.root}|${inboxItem.path}`} item={inboxItem} host={inbox}>
+              <MarkdownPreview
+                source={content}
+                notePath={pane.active}
+                files={props.files}
+                previewOid={null}
+                onOpenLink={(target) => pane.active && props.onOpenLink(target, pane.active)}
+                onOpenTag={props.onOpenTag}
+                loadNote={loadNote}
+              />
+            </InboxView>
           ) : isImagePath(pane.active) ? (
             <ImageView path={pane.active} previewOid={props.previewOid ?? null} />
           ) : isAttachmentPath(pane.active) ? (
