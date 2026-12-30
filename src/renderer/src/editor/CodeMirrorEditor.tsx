@@ -8,6 +8,7 @@ import { wikilinkExtensions, type LinkEnv } from './wikilinks'
 import { formattingKeymap } from './formatting'
 import { frontmatterExtension } from './frontmatter'
 import { EditorContextMenu, type EditorMenuAt } from './EditorContextMenu'
+import { draftMarks } from './draftMarks'
 import { misspelledAt, spellcheckExtension } from './spellcheck'
 import { PREF_SPELLCHECK, useBoolPref } from '../prefs'
 import { getTheme, subscribeTheme } from '../theme'
@@ -79,6 +80,8 @@ interface CodeMirrorEditorProps {
   onPasteFiles?: (files: File[]) => Promise<string | null>
   /** Ocultar el bloque YAML de propiedades (se edita desde el panel). */
   hideFrontmatter?: boolean
+  /** Borrador: marca lo que cambió respecto de este texto (null = no es un borrador). */
+  draftBase?: string | null
   /** Volver atrás la sección o el fragmento de una línea (menú contextual). */
   onRewind?: (kind: ScopeKind, line: number) => void
 }
@@ -107,7 +110,7 @@ function toggleTaskAt(view: EditorView, pos: number): boolean {
  */
 export const CodeMirrorEditor = forwardRef<EditorHandle, CodeMirrorEditorProps>(
   function CodeMirrorEditor(
-    { initialDoc, reloadKey, onChange, onRequestAi, extraExtensions, readOnly, linkEnv, onPasteFiles, hideFrontmatter, onRewind },
+    { initialDoc, reloadKey, onChange, onRequestAi, extraExtensions, readOnly, linkEnv, onPasteFiles, hideFrontmatter, draftBase, onRewind },
     ref
   ): JSX.Element {
     const hostRef = useRef<HTMLDivElement>(null)
@@ -118,6 +121,7 @@ export const CodeMirrorEditor = forwardRef<EditorHandle, CodeMirrorEditorProps>(
     const themeComp = useRef(new Compartment())
     const frontmatterComp = useRef(new Compartment())
     const spellComp = useRef(new Compartment())
+    const draftComp = useRef(new Compartment())
     const [spellcheck] = useBoolPref(PREF_SPELLCHECK, true)
     // Atajos reasignables del editor (IA, formato): se reconfiguran en caliente.
     const keysComp = useRef(new Compartment())
@@ -245,6 +249,7 @@ export const CodeMirrorEditor = forwardRef<EditorHandle, CodeMirrorEditorProps>(
               openTag: (tag) => linkEnvRef.current?.openTag?.(tag)
             }),
             frontmatterComp.current.of(frontmatterExtension(hideFrontmatter ?? false)),
+            draftComp.current.of(draftBase == null ? [] : draftMarks(draftBase)),
             spellComp.current.of(spellcheck ? spellcheckExtension() : []),
             EditorView.domEventHandlers({
               // Ctrl/Cmd+clic sobre `[ ]` marca la tarea, igual que abre enlaces.
@@ -371,6 +376,11 @@ export const CodeMirrorEditor = forwardRef<EditorHandle, CodeMirrorEditorProps>(
         effects: frontmatterComp.current.reconfigure(frontmatterExtension(hideFrontmatter ?? false))
       })
     }, [hideFrontmatter])
+
+    // Entrar o salir del borrador. Va después de recargar el texto: así no se compara el de la otra versión.
+    useEffect(() => {
+      viewRef.current?.dispatch({ effects: draftComp.current.reconfigure(draftBase == null ? [] : draftMarks(draftBase)) })
+    }, [draftBase])
 
     // Prender o apagar el corrector desde Ajustes.
     useEffect(() => {

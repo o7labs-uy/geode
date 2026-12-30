@@ -3,10 +3,11 @@ import type { JSX, DragEvent, ReactNode } from 'react'
 import type { Extension } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import { isolateHistory } from '@codemirror/commands'
-import { X, Eye, PenLine, SplitSquareHorizontal, Columns2, FileQuestion, ImageOff, ExternalLink, File as FileIcon, History } from 'lucide-react'
+import { X, Eye, PenLine, SplitSquareHorizontal, Columns2, FileQuestion, ImageOff, ExternalLink, File as FileIcon, FilePen, GitCompareArrows, History } from 'lucide-react'
 import { extOf, isAttachmentPath, isImagePath, relativeFrom, vaultFileUrl } from '@shared/attachments'
 import { PropertiesPanel } from './PropertiesPanel'
 import { displayName, isNotePath } from '@shared/links'
+import { isSpecialPath, MAP_PATH } from '@shared/views'
 import type { LeafPane, DropZone } from './paneTree'
 import { CodeMirrorEditor, type EditorHandle } from './editor/CodeMirrorEditor'
 import { MarkdownPreview } from './MarkdownPreview'
@@ -18,8 +19,12 @@ import { PREF_FORMAT_TOOLBAR, useBoolPref } from './prefs'
 import { t } from '@shared/i18n'
 import { labelOf, useShortcuts } from './shortcuts'
 import { toggleTask } from '@shared/tasks'
-import { blockAt, headingAt, normalizeEol, NoteTimeline, replaceScope, scopeOf, type RewindStop, type Scope, type ScopeKind } from '@shared/rewind'
-import { RewindHandle, RewindUndo, RewindView, type RewindTarget } from './Rewind'
+import { blockAt, headingAt, insertAfter, normalizeEol, NoteTimeline, parseBlocks, replaceScope, scopeOf, type RewindStop, type Scope, type ScopeKind } from '@shared/rewind'
+import { cloudOriginal, merge3, resolve, type Piece } from '@shared/merge3'
+import type { NoteDraft } from '@shared/ipc'
+import { RewindHandle, RewindUndo, RewindView, scopeName, stopDate, type Gone, type RewindTarget } from './Rewind'
+import { MergeView, type Side } from './MergeView'
+import { draftChanges } from './editor/draftMarks'
 
 /** Payload del arrastre de una tab. Se guarda en módulo porque `dataTransfer`
  *  no es legible durante `dragover` (solo en `drop`). */
@@ -39,7 +44,23 @@ export interface PaneHandle {
   isPreview(): boolean
   /** Volver atrás la nota, o la sección/el fragmento donde está el cursor. */
   rewind(kind: ScopeKind): void
+  /** Pasa del texto de la nota a su borrador (lo empieza si no hay) y al revés. */
+  toggleDraft(): void
 }
+
+/** Lo que se está eligiendo entre dos versiones. */
+interface MergeTarget {
+  /** La nota al empezar: si cambia por debajo, la elección ya no vale. */
+  text: string
+  pieces: Piece[]
+  mine: Side
+  theirs: Side
+  hint: string
+  onDone: (text: string) => Promise<void>
+}
+
+/** Aviso entre paneles: el borrador de una nota cambió en otro. */
+const DRAFT_EVENT = 'geode-draft'
 
 export interface EditorPaneProps {
   pane: LeafPane
@@ -64,6 +85,8 @@ export interface EditorPaneProps {
   onSaved: (paneId: string) => void
   /** Guarda una versión de lo pendiente antes de volver algo atrás (lanza si falla). */
   onBeforeRewind: () => Promise<void>
+  /** Quita la copia de la nube de un conflicto ya resuelto (queda en el historial). */
+  onRemoveCopy: (path: string) => Promise<void>
   /** Cambia cuando hay versiones nuevas: el historial leído quedó viejo. */
   historyKey: string | null
   onRequestAi: (paneId: string) => void
@@ -83,6 +106,8 @@ export interface EditorPaneProps {
   onOpenTag: (tag: string) => void
   /** Bóveda de Obsidian con wikilinks: las imágenes pegadas se insertan como `![[x]]`. */
   useWikilinks: boolean
+  /** Dibuja una pestaña que no es una nota (el mapa, una tabla). */
+  renderSpecial: (path: string, paneId: string) => JSX.Element | null
   /** Bandeja de entrada: sus archivos se muestran como propuesta de notas, no en el editor. */
   inbox: InboxHost | null
   /** Botón global que va al final de la barra (solo en el panel de arriba a la derecha). */
@@ -92,8 +117,8 @@ export interface EditorPaneProps {
 const AUTOSAVE_MS = 600
 
 /** Nombre visible de una tab (nota sin extensión, o el archivo con su extensión). */
-function tabName(path: string): string {
-  return displayName(path)
+export function tabName(path: string): string {
+  return path === MAP_PATH ? t('Mapa') : displayName(path)
 }
 
 /** Un panel del área de edición: barra de tabs + editor (o vista previa). */
@@ -117,10 +142,17 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
   /** Parte que se está comparando con sus versiones (null = editando normal). */
   const [rewind, setRewind] = useState<RewindTarget | null>(null)
   /** Lo último que se volvió atrás, para ofrecer deshacerlo. */
-  const [undo, setUndo] = useState<{ before: string; after: string; scope: Scope; timestamp: number } | null>(null)
+  const [undo, setUndo] = useState<{ after: string; message: string; run: () => void } | null>(null)
+  /** Dos versiones de la nota entre las que hay que elegir. */
+  const [merge, setMerge] = useState<MergeTarget | null>(null)
+  /** Borrador de la nota activa, si tiene, y si es lo que se está editando. */
+  const [draft, setDraft] = useState<NoteDraft | null>(null)
+  const [drafting, setDrafting] = useState(false)
+  /** Ruta cuyo borrador está en el editor (null = se edita la nota). */
+  const draftingRef = useRef<{ path: string; base: string } | null>(null)
 
   const editorRef = useRef<EditorHandle>(null)
-  const pendingRef = useRef<{ path: string; content: string } | null>(null)
+  const pendingRef = useRef<{ path: string; content: string; base?: string } | null>(null)
   const timerRef = useRef<number | null>(null)
   const propsRef = useRef(props)
   propsRef.current = props
@@ -135,7 +167,13 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
 
   const { inbox } = props
   const inboxItem = props.previewOid == null ? inbox?.state.items.find((i) => i.path === pane.active) : undefined
-  const canRewind = !!pane.active && isNotePath(pane.active) && !inboxItem && !ghost && props.previewOid == null
+  const special = !!pane.active && isSpecialPath(pane.active)
+  const isNote = !!pane.active && isNotePath(pane.active) && !inboxItem && !ghost && props.previewOid == null
+  const canRewind = isNote && !drafting
+  /** Copia que dejó la nube cuando esta nota se editó en dos computadoras. */
+  const cloudCopy = useMemo(() => (pane.active ? (props.files.find((f) => cloudOriginal(f) === pane.active) ?? null) : null), [props.files, pane.active])
+  const original = pane.active ? cloudOriginal(pane.active) : null
+  const comparing = !!rewind || !!merge
 
   const flush = async (): Promise<void> => {
     // Nunca escribir a disco durante la preview del pasado (Pitfall 1, SOFT-05).
@@ -147,6 +185,10 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
     const pending = pendingRef.current
     if (!pending) return
     pendingRef.current = null
+    if (pending.base !== undefined) {
+      await window.geode.vault.setDraft(pending.path, { base: pending.base, text: pending.content })
+      return
+    }
     await window.geode.vault.writeNote(pending.path, pending.content)
     propsRef.current.onSaved(pane.id)
   }
@@ -163,8 +205,9 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
         const line = editorView()?.state
         void openRewindRef.current(kind, line ? line.doc.lineAt(line.selection.main.head).number - 1 : 0)
       },
+      toggleDraft: () => void showDraftRef.current(!draftingRef.current),
       syncFromOtherPane: (path, doc) => {
-        if (propsRef.current.pane.active !== path) return
+        if (propsRef.current.pane.active !== path || draftingRef.current?.path === path) return
         // Lo que tipeó el otro panel es lo más nuevo: este panel no debe volver a
         // escribir su copia vieja al disco (se pisarían entre sí).
         if (pendingRef.current?.path === path) {
@@ -193,6 +236,12 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
     void (async () => {
       // Persistir lo pendiente antes de cambiar de nota, para no perderlo.
       await flush()
+      if (cancelled) return
+      // Lo que se recarga es la nota: el borrador en curso no se toca.
+      if (draftingRef.current && draftingRef.current.path === pane.active && propsRef.current.previewOid == null) return
+      draftingRef.current = null
+      setDrafting(false)
+      setDraft(null)
       if (!pane.active) {
         if (!cancelled) {
           setGhost(false)
@@ -202,7 +251,7 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
       }
       const previewOid = propsRef.current.previewOid
       // Los adjuntos no se leen como texto: se muestran por el protocolo de la bóveda.
-      if (isAttachmentPath(pane.active)) {
+      if (isAttachmentPath(pane.active) || isSpecialPath(pane.active)) {
         if (!cancelled) {
           setGhost(false)
           setContent('')
@@ -224,6 +273,13 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
         setContent(text)
         setEpoch((e) => e + 1)
         propsRef.current.onNoteOpen(pane.id, pane.active, text)
+        if (!previewOid && isNotePath(pane.active)) {
+          const saved = await window.geode.vault.getDraft(pane.active).catch((e) => {
+            console.warn('[borrador]', e)
+            return null
+          })
+          if (!cancelled) setDraft(saved)
+        }
       } catch {
         // Error real de lectura (no "no existía"): también se muestra como fantasma.
         if (cancelled) return
@@ -246,9 +302,14 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
     // perdiendo cambios sin guardar (viola la edición no-destructiva, SOFT-01/02).
     if (propsRef.current.previewOid != null) return
     setContent(doc)
-    pendingRef.current = { path: pane.active, content: doc }
+    const editing = draftingRef.current
+    pendingRef.current = { path: pane.active, content: doc, base: editing?.base }
     if (timerRef.current !== null) window.clearTimeout(timerRef.current)
     timerRef.current = window.setTimeout(() => void flush(), AUTOSAVE_MS)
+    if (editing) {
+      window.dispatchEvent(new CustomEvent(DRAFT_EVENT, { detail: { from: pane.id, path: pane.active, text: doc } }))
+      return
+    }
     propsRef.current.onNoteChange(pane.id, pane.active, doc)
   }
 
@@ -335,8 +396,209 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
     const after = replaceScope(before, scope, stop.text)
     applyText(after)
     setRewind(null)
-    setUndo({ before, after, scope, timestamp: stop.timestamp })
+    setUndo({
+      after,
+      message: t('{name}: se volvió a la versión del {date}.', { name: scopeName(scope), date: stopDate(stop.timestamp) }),
+      run: () => applyText(before)
+    })
   }
+
+  /** Vuelve a poner algo borrado en el lugar donde estaba. No pisa nada. */
+  const bringBack = (gone: Gone): void => {
+    const before = textRef.current
+    const after = insertAfter(before, parseBlocks(before), gone.after, gone.text)
+    applyText(after)
+    setUndo({ after, message: t('Volvió lo que estaba acá el {date}.', { date: stopDate(gone.timestamp) }), run: () => applyText(before) })
+  }
+
+  // ── Dos versiones de la misma nota ─────────────────────────────────────────
+
+  const failed = (e: unknown, fallback: string): void => propsRef.current.onNotify(e instanceof Error ? e.message : fallback)
+
+  /** Abre la nota y la copia de la nube en dos, sólo donde no coinciden. */
+  const openConflict = async (): Promise<void> => {
+    const path = pane.active
+    const copy = cloudCopy
+    if (!path || !copy) return
+    try {
+      await flush()
+      const [raw, origin] = await Promise.all([window.geode.vault.readNote(copy), window.geode.git.cloudOrigin(path, copy)])
+      if (propsRef.current.pane.active !== path || draftingRef.current) return
+      const before = textRef.current
+      const pieces = merge3(origin.base === null ? null : normalizeEol(origin.base), before, normalizeEol(raw), 'ask')
+      const finish = async (after: string): Promise<void> => {
+        try {
+          await propsRef.current.onBeforeRewind()
+          if (propsRef.current.pane.active !== path || textRef.current !== before) {
+            setMerge(null)
+            propsRef.current.onNotify(t('La nota cambió mientras la mirabas. Probá de nuevo.'))
+            return
+          }
+          applyText(after)
+          await flush()
+          await propsRef.current.onRemoveCopy(copy)
+          setMerge(null)
+          setUndo({
+            after,
+            message: t('Quedó una sola nota. Lo que no elegiste sigue en el historial.'),
+            run: () => {
+              applyText(before)
+              window.geode.vault.createNoteAt(copy, raw).catch((e) => failed(e, t('No se pudo deshacer')))
+            }
+          })
+        } catch (e) {
+          failed(e, t('No se pudo guardar la versión actual; no se cambió nada.'))
+        }
+      }
+      if (!pieces.some((p) => p.kind === 'choice')) return await finish(before)
+      const when = (ts: number | null): string | null => (ts === null ? null : stopDate(ts))
+      setMerge({
+        text: before,
+        pieces,
+        mine: { name: t('En esta nota'), when: when(origin.mine) },
+        theirs: { name: t('En la nube'), when: when(origin.theirs) },
+        hint: t('Lo que no elijas sigue en el historial.'),
+        onDone: finish
+      })
+    } catch (e) {
+      failed(e, t('No se pudo leer la versión de la nube'))
+    }
+  }
+
+  // ── Borrador ───────────────────────────────────────────────────────────────
+
+  /** Pone un texto en el editor como si se abriera la nota. */
+  const load = (next: string): void => {
+    setContent(next)
+    setEpoch((e) => e + 1)
+  }
+
+  /** Pasa el panel al borrador de la nota (lo empieza si no hay) o de vuelta a la nota. */
+  const showDraft = async (on: boolean): Promise<void> => {
+    const path = pane.active
+    if (!path || !isNote || on === !!draftingRef.current) return
+    const here = (): boolean => propsRef.current.pane.active === path && propsRef.current.previewOid == null
+    try {
+      await flush()
+      if (on) {
+        const saved = (await window.geode.vault.getDraft(path)) ?? { base: textRef.current, text: textRef.current }
+        if (!here()) return
+        draftingRef.current = { path, base: saved.base }
+        setDraft(saved)
+        setDrafting(true)
+        setUndo(null)
+        load(saved.text)
+        return
+      }
+      const base = draftingRef.current?.base ?? ''
+      const left = textRef.current
+      if (left === base) await window.geode.vault.setDraft(path, null) // no llegó a cambiar nada
+      const note = await window.geode.vault.readNote(path)
+      if (!here()) return
+      leaveDraft(path, note, left === base ? null : { base, text: left })
+    } catch (e) {
+      failed(e, t('No se pudo abrir el borrador'))
+    }
+  }
+  const showDraftRef = useRef(showDraft)
+  showDraftRef.current = showDraft
+
+  const leaveDraft = (path: string, note: string, left: NoteDraft | null): void => {
+    draftingRef.current = null
+    setDrafting(false)
+    setDraft(left)
+    load(note)
+    propsRef.current.onNoteOpen(pane.id, path, note)
+  }
+
+  const discardDraft = async (): Promise<void> => {
+    const path = pane.active
+    const editing = draftingRef.current
+    if (!path || !editing) return
+    const left = { base: editing.base, text: textRef.current }
+    try {
+      await flush()
+      const saved = await window.geode.vault.discardDraft(path)
+      const note = await window.geode.vault.readNote(path)
+      if (propsRef.current.pane.active !== path) return
+      leaveDraft(path, note, null)
+      if (!saved) return
+      setUndo({
+        after: normalizeEol(note),
+        message: t('Borrador descartado. Quedó en el historial de la nota.'),
+        run: () => {
+          setUndo(null)
+          window.geode.vault.setDraft(path, left).then(() => showDraftRef.current(true), (e) => failed(e, t('No se pudo deshacer')))
+        }
+      })
+    } catch (e) {
+      failed(e, t('No se pudo descartar el borrador'))
+    }
+  }
+
+  /** Lleva el borrador a la nota. Si la nota cambió mientras tanto, se juntan. */
+  const passDraft = async (): Promise<void> => {
+    const path = pane.active
+    const editing = draftingRef.current
+    if (!path || !editing) return
+    const left = { base: editing.base, text: textRef.current }
+    const finish = async (after: string, before: string): Promise<void> => {
+      try {
+        await propsRef.current.onBeforeRewind()
+        if (propsRef.current.pane.active !== path || textRef.current !== left.text || (await window.geode.vault.readNote(path)) !== before) {
+          setMerge(null)
+          propsRef.current.onNotify(t('La nota cambió mientras la mirabas. Probá de nuevo.'))
+          return
+        }
+        const next = before.includes('\r\n') ? after.replace(/\n/g, '\r\n') : after
+        await window.geode.vault.writeNote(path, next)
+        await window.geode.vault.setDraft(path, null)
+        setMerge(null)
+        leaveDraft(path, next, null)
+        propsRef.current.onNoteChange(pane.id, path, next)
+        propsRef.current.onSaved(pane.id)
+        setUndo({
+          after,
+          message: t('El borrador pasó a la nota.'),
+          run: () => {
+            applyText(normalizeEol(before))
+            window.geode.vault.setDraft(path, left).then(() => setDraft(left), (e) => failed(e, t('No se pudo deshacer')))
+          }
+        })
+      } catch (e) {
+        failed(e, t('No se pudo pasar el borrador a la nota'))
+      }
+    }
+    try {
+      await flush()
+      const before = await window.geode.vault.readNote(path)
+      const pieces = merge3(left.base, normalizeEol(before), left.text, 'take')
+      if (!pieces.some((p) => p.kind === 'choice')) return await finish(resolve(pieces, []), before)
+      setMerge({
+        text: left.text,
+        pieces,
+        mine: { name: t('En la nota'), when: null },
+        theirs: { name: t('En el borrador'), when: null },
+        hint: t('La nota también cambió mientras probabas.'),
+        onDone: (text) => finish(text, before)
+      })
+    } catch (e) {
+      failed(e, t('No se pudo pasar el borrador a la nota'))
+    }
+  }
+
+  // El mismo borrador abierto en dos paneles: lo último que se escribió vale en los dos.
+  useEffect(() => {
+    const onDraft = (e: Event): void => {
+      const { from, path, text: next } = (e as CustomEvent<{ from: string; path: string; text: string }>).detail
+      if (from === pane.id || draftingRef.current?.path !== path) return
+      pendingRef.current = null
+      setContent(next)
+      editorRef.current?.syncDoc(next)
+    }
+    window.addEventListener(DRAFT_EVENT, onDraft)
+    return () => window.removeEventListener(DRAFT_EVENT, onDraft)
+  }, [pane.id])
 
   /** Reemplaza la nota por `next` como una edición propia (se guarda y admite Ctrl+Z). */
   const applyText = (next: string): void => {
@@ -350,18 +612,23 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
   // Si la nota, el modo o el texto cambian por debajo, la comparación ya no vale.
   useEffect(() => {
     setRewind(null)
+    setMerge(null)
     setUndo(null)
   }, [pane.active, props.previewOid])
-  useEffect(() => setRewind(null), [preview])
+  useEffect(() => {
+    setRewind(null)
+    setMerge(null)
+  }, [preview])
   useEffect(() => {
     setRewind((r) => (r && r.text !== text ? null : r))
+    setMerge((m) => (m && m.text !== text ? null : m))
     setUndo((u) => (u && u.after !== text ? null : u))
   }, [text])
   const wasRewinding = useRef(false)
   useEffect(() => {
-    if (wasRewinding.current && !rewind) editorRef.current?.focus()
-    wasRewinding.current = !!rewind
-  }, [rewind])
+    if (wasRewinding.current && !comparing) editorRef.current?.focus()
+    wasRewinding.current = comparing
+  }, [comparing])
 
   /** Lee otra nota para `![[nota]]` (del pasado si se está viajando en el tiempo). */
   const loadNote = useCallback((path: string): Promise<string> => {
@@ -506,7 +773,7 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
           <div
             key={path}
             className={`tab${path === pane.active ? ' active' : ''}${path === pane.preview ? ' preview' : ''}${path === pane.active && ghost ? ' ghost' : ''}${dragOverTab === i ? ' drop-before' : ''}`}
-            title={path}
+            title={isSpecialPath(path) ? tabName(path) : path}
             draggable
             onDragStart={(e) => onTabDragStart(e, path)}
             onDragEnd={() => {
@@ -537,6 +804,21 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
         ))}
         {dragOverTab === pane.tabs.length && <span className="tab-drop-end" />}
         <div className="epane-tabbar-actions">
+          {isNote && (draft ? (
+            <div className="draft-switch" role="group" aria-label={t('Qué se está editando')}>
+              <button aria-pressed={!drafting} onClick={() => void showDraft(false)}>{t('Nota')}</button>
+              <button aria-pressed={drafting} onClick={() => void showDraft(true)}>{t('Borrador')}</button>
+            </div>
+          ) : (
+            <button
+              className="icon-btn"
+              title={t('Probar cambios en un borrador, sin tocar la nota')}
+              aria-label={t('Empezar un borrador')}
+              onClick={() => void showDraft(true)}
+            >
+              <FilePen size={14} />
+            </button>
+          ))}
           {canRewind && (
             <button
               className={`icon-btn${rewind ? ' active' : ''}`}
@@ -548,7 +830,7 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
               <History size={14} />
             </button>
           )}
-          {pane.active && !inboxItem && !isImagePath(pane.active) && (
+          {pane.active && !special && !inboxItem && !isImagePath(pane.active) && (
             <button
               className={`icon-btn${preview ? ' active' : ''}`}
               title={preview ? t('Editar') : t('Vista previa')}
@@ -583,7 +865,7 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
         </div>
       </div>
 
-      {showToolbar && pane.active && !inboxItem && !ghost && !preview && !rewind && !isAttachmentPath(pane.active) && props.previewOid == null && (
+      {showToolbar && pane.active && !inboxItem && !ghost && !preview && !comparing && !special && !isAttachmentPath(pane.active) && props.previewOid == null && (
         <FormatToolbar
           getEditor={() => editorRef.current}
           onAddProperty={() => setAddPropNonce((n) => n + 1)}
@@ -615,6 +897,21 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
         />
       )}
 
+      {isNote && !drafting && !merge && cloudCopy && (
+        <div className="pane-notice" role="status">
+          <GitCompareArrows size={14} />
+          <span>{t('Esta nota también cambió en la nube, en el mismo lugar.')}</span>
+          <button className="primary" onClick={() => void openConflict()}>{t('Elegir qué queda')}</button>
+        </div>
+      )}
+      {isNote && original && props.files.includes(original) && (
+        <div className="pane-notice" role="status">
+          <GitCompareArrows size={14} />
+          <span>{t('Es la versión de la nube de «{name}».', { name: displayName(original) })}</span>
+          <button onClick={() => pane.active && props.onOpenLink(original, pane.active)}>{t('Abrir la nota y elegir')}</button>
+        </div>
+      )}
+
       <div
         className="epane-body"
         onDragOver={onBodyDragOver}
@@ -622,7 +919,7 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
         onDrop={onBodyDrop}
       >
         {/* El editor sigue montado (conserva Ctrl+Z) pero inerte mientras se compara. */}
-        <div className="epane-content" inert={!!rewind}>
+        <div className="epane-content" inert={comparing}>
         {pane.active ? (
           ghost ? (
             <div className="placeholder ghost-note">
@@ -632,6 +929,8 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
                 {t('En el momento que estás viendo, «{name}» aún no había sido creada.', { name: tabName(pane.active) })}
               </p>
             </div>
+          ) : special ? (
+            props.renderSpecial(pane.active, pane.id)
           ) : inbox && inboxItem ? (
             <InboxView key={`${inbox.state.root}|${inboxItem.path}`} item={inboxItem} host={inbox}>
               <MarkdownPreview
@@ -700,6 +999,7 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
                 }
               }}
               onPasteFiles={pasteFiles}
+              draftBase={drafting ? (draft?.base ?? null) : null}
               hideFrontmatter={!showRawYaml}
               onRewind={canRewind ? (kind, line) => void openRewind(kind, line) : undefined}
             />
@@ -709,13 +1009,14 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
           <div className="placeholder">{t('Panel vacío. Arrastrá una nota o cerralo.')}</div>
         )}
         </div>
-        {canRewind && !rewind && (
+        {canRewind && !comparing && (
           <RewindHandle
             key={pane.active}
             text={text}
             getView={editorView}
             loadTimeline={loadTimeline}
             onOpen={(scope) => void openRewind(scope.kind, scope.start)}
+            onBringBack={bringBack}
           />
         )}
         {rewind && (
@@ -727,17 +1028,42 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
             onClose={() => setRewind(null)}
           />
         )}
+        {merge && (
+          <MergeView
+            pieces={merge.pieces}
+            mine={merge.mine}
+            theirs={merge.theirs}
+            hint={merge.hint}
+            onDone={merge.onDone}
+            onClose={() => setMerge(null)}
+          />
+        )}
         {dropZone && dropZone !== 'center' && <div className={`drop-hint ${dropZone}`} />}
         {dropZone === 'center' && <div className="drop-hint center" />}
       </div>
-      {undo && !rewind && (
-        <RewindUndo
-          scope={undo.scope}
-          timestamp={undo.timestamp}
-          onUndo={() => applyText(undo.before)}
-          onClose={() => setUndo(null)}
-        />
+      {drafting && draft && !comparing && (
+        <DraftBar base={draft.base} text={text} onDiscard={() => void discardDraft()} onPass={() => void passDraft()} />
       )}
+      {undo && !comparing && <RewindUndo message={undo.message} onUndo={undo.run} onClose={() => setUndo(null)} />}
+    </div>
+  )
+}
+
+/** Pie del borrador: cuánto cambió y qué hacer con eso. */
+function DraftBar({ base, text, onDiscard, onPass }: { base: string; text: string; onDiscard: () => void; onPass: () => void }): JSX.Element {
+  const n = useMemo(() => draftChanges(base, text).length, [base, text])
+  return (
+    <div className="rw-undo draft-bar">
+      <FilePen size={14} />
+      <span aria-live="polite">
+        {n === 0
+          ? t('Escribí lo que quieras probar: la nota no se toca.')
+          : n === 1
+            ? t('1 cambio. La nota sigue como estaba.')
+            : t('{n} cambios. La nota sigue como estaba.', { n })}
+      </span>
+      <button onClick={onDiscard}>{t('Descartar borrador')}</button>
+      <button className="primary" disabled={text === base} onClick={onPass}>{t('Pasar a la nota')}</button>
     </div>
   )
 }

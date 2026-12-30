@@ -5,8 +5,8 @@ la barra de estado, o **bloques de código propios** en la vista previa (por
 ejemplo diagramas, gráficos o tarjetas). Esta guía es todo lo que necesitás para
 escribir uno y compartirlo.
 
-> Versión de la API: **2** (`HOST_API_VERSION` en `src/shared/ipc.ts`). Los
-> plugins escritos para la v1 siguen funcionando.
+> Versión de la API: **3** (`HOST_API_VERSION` en `src/shared/ipc.ts`). Los
+> plugins escritos para la v1 y la v2 siguen funcionando.
 
 ---
 
@@ -30,9 +30,8 @@ saludo/
   "description": "Inserta un saludo en la nota.",
   "author": "Tu nombre",
   "main": "main.js",
-  "apiVersion": 2,
-  "minAppVersion": "0.8.1",
-  "permissions": []
+  "apiVersion": 3,
+  "permissions": ["editor:write"]
 }
 ```
 
@@ -59,7 +58,7 @@ module.exports = {
 ```
 
 **Instalarlo:** Ajustes → **Plugins** → **Abrir carpeta**, copiá ahí la carpeta
-`saludo/`, activalo en la lista y **reiniciá Geode**. El comando aparece en la
+`saludo/`, y activalo en la lista. El comando aparece en la
 paleta (Ctrl+P).
 
 Más ejemplos listos para copiar en [`examples/plugins/`](../examples/plugins/).
@@ -93,7 +92,24 @@ Cada plugin corre **aislado** en su propio iframe de origen opaco:
 | `description`, `author` | no | Se muestran en Ajustes. |
 | `apiVersion` | no | Versión de la API que usás (por defecto 1). Si es mayor que la que soporta Geode, el plugin no se carga y Ajustes muestra el motivo. |
 | `minAppVersion` | no | Versión mínima de Geode (`x.y.z`). |
-| `permissions` | no | Reservado. Hoy es informativo; en una próxima versión Geode va a pedir consentimiento por permiso (`notes:read`, `notes:write`, `editor:read`, `editor:write`…). Declaralos desde ya. |
+| `permissions` | no | Lo que usa tu plugin (ver abajo). Geode se lo muestra a la persona antes de activarlo. |
+
+### Permisos
+
+Con `apiVersion: 3`, lo que no declares falla con un error que nombra el permiso
+que falta. Pedí sólo lo que uses: la lista se muestra en palabras simples.
+
+| Permiso | Habilita |
+|---|---|
+| `notes:read` | `vault.readNote`, `vault.tree`, `vault.exists`, `git.graph`, el evento `vault:switch` y todo lo de `note:active`. |
+| `notes:create` | `vault.createNote` y `vault.exists`. |
+| `note:active` | `activeNote`, `editor.getSelection` y los eventos `note:*`. |
+| `editor:write` | `editor.insertAtCursor`. |
+| `commands:run` | `runCommand`. |
+
+El resto (comandos propios, paneles, avisos, selector, bloques, `openNote`,
+`storage`) no pide permiso. Un plugin con `apiVersion` 1 o 2 sigue andando sin
+declararlos, pero Ajustes avisa que lee y escribe en todo el cuaderno.
 
 ---
 
@@ -112,6 +128,14 @@ Cada plugin corre **aislado** en su propio iframe de origen opaco:
 | `ctx.git.graph()` | `Promise<GitGraph>` | Historial de versiones (solo lectura). |
 | `ctx.runCommand(id)` | `Promise<void>` | Ejecuta cualquier comando de la paleta. |
 | `ctx.notify(mensaje)` | `Promise<void>` | Aviso breve (toast). |
+
+### Recordar algo *(v3)*
+
+`ctx.storage.get()` devuelve lo último que guardaste con `ctx.storage.set(valor)`
+(JSON, hasta 100 KB), o `null`. Es propio de tu plugin y de esa computadora.
+
+El idioma de Geode está en `document.documentElement.lang` (`es` o `en`), y los
+colores en las variables CSS `--bg`, `--text`, `--muted`, `--border` y `--accent`.
 
 ### Editor
 
@@ -194,7 +218,8 @@ item.dispose()
 ```
 
 `icon` es el **nombre** de un ícono de una lista acotada de Lucide: `Puzzle`,
-`List`, `Star`, `Info`, `FileText`, `Tag`, `Bell`, `Bookmark`.
+`List`, `Star`, `Info`, `FileText`, `Tag`, `Bell`, `Bookmark`, `Calendar`,
+`Target`, `Quote`.
 
 ### Paneles
 
@@ -258,7 +283,7 @@ Tipos: copiá `src/renderer/src/plugins/types.ts` (`AsyncPluginContext` es el
 
 ## 8. Probar y depurar
 
-- Activar/desactivar un plugin requiere **reiniciar** Geode (por ahora).
+- Activar o desactivar un plugin se aplica en el momento. Si cambiaste el código, desactivalo y volvé a activarlo.
 - Si el plugin no carga, Ajustes → Plugins muestra el motivo (manifiesto inválido, `apiVersion` no soportada, etc.).
 - Los `console.log` de tu plugin aparecen en las DevTools de Geode, dentro del contexto del iframe `plugin:<id>`.
 
@@ -266,5 +291,7 @@ Tipos: copiá `src/renderer/src/plugins/types.ts` (`AsyncPluginContext` es el
 
 Por ahora un plugin se comparte como **carpeta** (o `.zip` de la carpeta) que el
 usuario copia en su carpeta de plugins. Incluí un README con qué hace, qué
-permisos usa y capturas. La instalación desde un listado de la comunidad está en
-el plan.
+permisos usa y capturas. Los del
+catálogo de Ajustes viven en `examples/plugins/` y van dentro de la app: para
+proponer uno, abrí un pull request que lo sume ahí y a `CATALOG` en
+`src-tauri/src/plugins.rs`.

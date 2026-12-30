@@ -10,6 +10,8 @@
  * React preserve el montaje de cada editor.
  */
 
+import { isSpecialPath } from '@shared/views'
+
 export interface LeafPane {
   kind: 'leaf'
   id: string
@@ -177,11 +179,13 @@ export function removePathEverywhere(node: PaneLayout, path: string): PaneLayout
 
 /** Conserva solo las tabs cuyas rutas siguen existiendo (tras un checkout). */
 export function keepOnly(node: PaneLayout, existing: Set<string>): PaneLayout {
+  // El mapa y las tablas no son archivos: siguen abiertos.
+  const alive = (p: string): boolean => existing.has(p) || isSpecialPath(p)
   const next = mapLeaves(node, (leaf) => {
-    const tabs = leaf.tabs.filter((p) => existing.has(p))
+    const tabs = leaf.tabs.filter(alive)
     if (tabs.length === leaf.tabs.length) return leaf
-    const active = leaf.active && existing.has(leaf.active) ? leaf.active : (tabs[tabs.length - 1] ?? null)
-    const preview = leaf.preview && existing.has(leaf.preview) ? leaf.preview : null
+    const active = leaf.active && alive(leaf.active) ? leaf.active : (tabs[tabs.length - 1] ?? null)
+    const preview = leaf.preview && alive(leaf.preview) ? leaf.preview : null
     return { ...leaf, tabs, active, preview }
   })
   return prune(next)
@@ -241,6 +245,21 @@ export function splitLeaf(node: PaneLayout, paneId: string, dir: 'row' | 'col'):
     sizes: [0.5, 0.5]
   }))
   return { tree: normalize(tree), newPaneId: newLeaf.id }
+}
+
+/** Abre `path` en el panel de al lado, creándolo a la derecha si no hay otro. Devuelve cuál. */
+export function openBeside(node: PaneLayout, paneId: string, path: string): { tree: PaneLayout; paneId: string } {
+  const other = allLeaves(node).find((l) => l.id !== paneId && l.active === path) ?? allLeaves(node).find((l) => l.id !== paneId)
+  if (other) return { tree: openInLeaf(node, other.id, path, { preview: true }), paneId: other.id }
+  const split = splitLeaf(node, paneId, 'row')
+  const tree = updateLeaf(split.tree, split.newPaneId, (leaf) => ({ ...leaf, tabs: [path], active: path, preview: path }))
+  return { tree, paneId: split.newPaneId }
+}
+
+/** Cambia el nombre de una tab en todos los paneles (sin recargar ni reordenar). */
+export function renameTab(node: PaneLayout, from: string, to: string): PaneLayout {
+  const swap = (p: string): string => (p === from ? to : p)
+  return mapLeaves(node, (l) => ({ ...l, tabs: l.tabs.map(swap), active: l.active && swap(l.active), preview: l.preview && swap(l.preview) }))
 }
 
 /** Reemplaza un nodo (hoja o split) por su id, aplicando `fn` al nodo hallado. */

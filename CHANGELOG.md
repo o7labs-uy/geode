@@ -7,13 +7,25 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 ## [Sin publicar]
 
 ### Agregado
+- **Recuperar un párrafo borrado**: una marca en el margen muestra lo que había ahí y lo trae de vuelta en su lugar, sin tocar el resto.
+- **Borrador**: probá otra versión de una nota sin tocar la original, mirá qué cambia y pasá todo o sólo las partes que elijas.
+- **Elegir entre dos versiones**: si una nota cambió en dos lugares a la vez, se ven lado a lado y elegís parte por parte.
+- **Vistas en tabla**: las notas de una carpeta o de una búsqueda en filas, con sus propiedades y tareas como columnas. Quedan guardadas en la barra lateral.
+- **Mapa de enlaces**: el cuaderno entero dibujado, con lo que se conecta con cada nota.
+- **Buscar por tema**: encuentra notas aunque no recuerdes las palabras. Es opcional y corre en tu computadora: la primera vez descarga el modelo (135 MB) y después no usa internet.
+- **Plugins para instalar con un clic**: Calendario, Meta diaria, Citas y Barras de progreso, en Ajustes → Plugins.
+- **Permisos de los plugins**: antes de instalar uno se ve qué puede hacer, y no puede hacer otra cosa. Los hechos para versiones anteriores siguen andando, con un aviso.
 - **Conversaciones con el agente que no se pierden**: cada una queda guardada en el cuaderno (`.geode/sesiones`). Al abrir Geode sigue la última; con «+» empezás otra y con el reloj volvés a cualquiera anterior. Eliminar se puede deshacer.
 - **El agente recuerda**: puede buscar y releer las conversaciones anteriores de ese cuaderno.
 - **Elegir si las conversaciones van a GitHub**: en Ajustes → Respaldo en la nube, por cuaderno y por computadora. Apagado de fábrica. Van en una rama aparte (`geode-sesiones`), sin mezclarse con las versiones de las notas.
 
 ### Cambiado
+- Activar, desactivar o quitar un plugin se aplica en el momento, sin reiniciar.
 - El botón del **agente** pasa arriba a la derecha, junto al de dividir el panel: abre su panel de ese lado. La barra de iconos de la izquierda queda solo para lo que cambia a la izquierda.
 - Los botones de la barra de pestañas quedan siempre a la vista, aunque haya más pestañas de las que entran.
+
+### Corregido
+- Los paneles de los plugins instalados se abrían vacíos.
 
 ## [2.0.0] - 2026-12-30
 

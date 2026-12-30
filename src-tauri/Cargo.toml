@@ -35,6 +35,9 @@ trash = "5"
 open = "5"
 percent-encoding = "2"
 tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["native-tls", "zip"] }
+tract-onnx = "0.23"
+tokenizers = { version = "0.22", default-features = false, features = ["fancy-regex"] }
+sha2 = "0.10"
 
 [target."cfg(windows)".dependencies]
 wasapi = "0.29"
@@ -55,3 +58,11 @@ tempfile = "3"
 
 [profile.dev.package."*"]
 opt-level = 1
+
+# El modelo de búsqueda por tema: sin esto, leer las notas en desarrollo es lentísimo.
+[profile.dev.package]
+tract-linalg.opt-level = 3
+tract-core.opt-level = 3
+tract-data.opt-level = 3
+ndarray.opt-level = 3
+tokenizers.opt-level = 3

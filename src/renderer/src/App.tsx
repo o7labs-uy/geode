@@ -13,6 +13,7 @@ import {
   Trash2,
   GitMerge,
   GitBranchPlus,
+  Plus,
   Cloud,
   Coins,
   Terminal,
@@ -45,12 +46,18 @@ import type { AiConfig, AiUsage, AppInfo, BackupOnboarding, GitGraph, GithubConf
 import { type EditorContext, type EditorHandle } from './editor/CodeMirrorEditor'
 import { suppressNextEditorAutoFocus } from './editor/focusControl'
 import { PaneView } from './PaneView'
-import { type PaneHandle, type TabDrag } from './EditorPane'
+import { tabName, type PaneHandle, type TabDrag } from './EditorPane'
+import { ViewsPanel } from './ViewsPanel'
+import { TableView } from './TableView'
+import { MapView } from './MapView'
+import { MeaningNotice } from './Meaning'
+import { isSpecialPath, MAP_PATH, newView, parseViews, tableName, tablePath, type TableView as SavedView } from '@shared/views'
 import {
   makeLeaf,
   firstLeaf,
   findLeaf,
   allLeaves,
+  openBeside,
   openInLeaf,
   pinTab,
   updateLeaf,
@@ -62,6 +69,7 @@ import {
   restoreLayout,
   serializeLayout,
   removePathEverywhere,
+  renameTab,
   keepOnly,
   setSizes,
   type PaneLayout,
@@ -256,6 +264,8 @@ export function App(): JSX.Element {
   const [switcherOpen, setSwitcherOpen] = useState(false)
   /** Notas favoritas de la bóveda (persisten en .geode/marcadores.json). */
   const [bookmarks, setBookmarks] = useState<string[]>([])
+  /** Vistas en tabla guardadas en este cuaderno. */
+  const [views, setViews] = useState<SavedView[]>([])
   /** Notas abiertas hace poco (por dispositivo y bóveda), la más reciente primero. */
   const [recent, setRecent] = useState<string[]>([])
   /** Nota que se está exportando a PDF (se dibuja en la vista de impresión). */
@@ -286,6 +296,8 @@ export function App(): JSX.Element {
   const hostRef = useRef<PluginHost | null>(null)
   if (!hostRef.current) hostRef.current = new PluginHost()
   const host = hostRef.current
+  /** Sube al instalar, quitar o activar un plugin externo: se vuelven a cargar. */
+  const [pluginsKey, setPluginsKey] = useState(0)
 
   // Panel activo y su nota (derivados del árbol). Los refs se mantienen frescos
   // para usarlos dentro de callbacks estables sin closures viejas.
@@ -548,11 +560,13 @@ export function App(): JSX.Element {
   const recentKey = vault ? `geode.recent.${vault.root}` : null
   useEffect(() => {
     setBookmarks([])
+    setViews([])
     if (!vault) {
       setRecent([])
       return
     }
     window.geode.vault.getBookmarks().then(setBookmarks).catch(() => setBookmarks([]))
+    window.geode.vault.getViews().then((v) => setViews(parseViews(v))).catch(() => setViews([]))
     try {
       const raw = recentKey ? JSON.parse(localStorage.getItem(recentKey) ?? '[]') : []
       setRecent(Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string') : [])
@@ -576,6 +590,13 @@ export function App(): JSX.Element {
       return next
     })
   }, [openPath, previewOid, recentKey])
+
+  const saveViews = useCallback((next: SavedView[]) => {
+    setViews(next)
+    window.geode.vault.setViews(next).catch((e) => {
+      setToast(e instanceof Error ? e.message : t('No se pudieron guardar las vistas'))
+    })
+  }, [])
 
   const saveBookmarks = useCallback((next: string[]) => {
     setBookmarks(next)
@@ -673,6 +694,50 @@ export function App(): JSX.Element {
     await flushAll() // no perder lo tipeado al cambiar de nota
     setPanes((prev) => openInLeaf(prev, activePaneIdRef.current, path, { preview: !opts?.pinned }))
   }, [flushAll])
+
+  /** Abre una nota en el panel de al lado: la tabla o el mapa siguen a la vista. */
+  const openNoteBeside = useCallback(async (paneId: string, path: string) => {
+    await flushAll()
+    const next = openBeside(panesRef.current, paneId, path)
+    setPanes(next.tree)
+    setActivePaneId(next.paneId)
+  }, [flushAll])
+
+  const addView = (): void => {
+    const base = t('Vista')
+    let name = base
+    for (let n = 2; views.some((v) => v.name === name); n++) name = `${base} ${n}`
+    saveViews([...views, newView(name)])
+    void openNote(tablePath(name), { pinned: true })
+  }
+
+  /** Lo que muestra una pestaña que no es una nota. */
+  const renderSpecial = (path: string, paneId: string): JSX.Element | null => {
+    if (previewOid != null) return <div className="placeholder">{t('Volvé al presente para ver esto.')}</div>
+    const open = (p: string): void => void openNoteBeside(paneId, p)
+    if (path === MAP_PATH) return <MapView refreshKey={backlinksKey} start={recent[0] ?? null} onOpen={open} />
+    const view = views.find((v) => v.name === tableName(path))
+    if (!view) return <div className="placeholder">{t('Esta vista ya no existe.')}</div>
+    const beside = allLeaves(panes).find((l) => l.id !== paneId)?.active ?? null
+    return (
+      <TableView
+        view={view}
+        names={views.filter((v) => v !== view).map((v) => v.name)}
+        folders={allFolders}
+        refreshKey={backlinksKey}
+        openPath={beside}
+        onChange={(next) => {
+          saveViews(views.map((v) => (v === view ? next : v)))
+          if (next.name !== view.name) setPanes((prev) => renameTab(prev, path, tablePath(next.name)))
+        }}
+        onRemove={() => {
+          saveViews(views.filter((v) => v !== view))
+          setPanes((prev) => removePathEverywhere(prev, path))
+        }}
+        onOpen={open}
+      />
+    )
+  }
 
   /** Selecciona `line:col` (+length) en el editor activo, sobre el texto `text`. */
   const revealIn = useCallback((text: string, at: { line: number; col: number; length: number }) => {
@@ -1441,6 +1506,14 @@ export function App(): JSX.Element {
     void refreshGraph()
   }, [pendingDelete, tree, inbox, flushAll, refreshTree, refreshGraph])
 
+  /** Quita la copia de la nube de un conflicto resuelto. Antes de borrarla se guarda una versión. */
+  const removeCopy = useCallback(async (path: string) => {
+    await window.geode.vault.delete(path)
+    setPanes((prev) => removePathEverywhere(prev, path))
+    await refreshTree()
+    void refreshGraph()
+  }, [refreshTree, refreshGraph])
+
   /** Tras un cambio de working tree (checkout/merge/rama): cierra las tabs de notas
    *  que ya no existen y recarga el contenido de todos los paneles desde disco. */
   const syncPanesToTree = useCallback((t: TreeNode[], reloadEditors = true) => {
@@ -1852,6 +1925,7 @@ export function App(): JSX.Element {
     togglePreview: () => paneHandles.current.get(activePaneIdRef.current)?.togglePreview(),
     previewBeside: () => void previewBeside(activePaneIdRef.current),
     rewind: (kind: 'note' | 'section') => paneHandles.current.get(activePaneIdRef.current)?.rewind(kind),
+    toggleDraft: () => paneHandles.current.get(activePaneIdRef.current)?.toggleDraft(),
     openSearch: () => {
       setSearchOpen(true)
       setSearchFocus((n) => n + 1)
@@ -1874,6 +1948,8 @@ export function App(): JSX.Element {
     },
     toggleGraph,
     quickOpen: () => setSwitcherOpen(true),
+    openMap: () => void openNote(MAP_PATH, { pinned: true }),
+    addView,
     toggleBookmark: () => {
       if (openPath && isNotePath(openPath)) toggleBookmark(openPath)
     },
@@ -1886,7 +1962,7 @@ export function App(): JSX.Element {
     createBranch: () => { if (graph?.head.oid) setBranchFrom(graph.head.oid) },
     merge: () => void mergeBranch(),
     push: () => void doPush(),
-    hasOpenPath: !!openPath,
+    hasOpenPath: !!openPath && !isSpecialPath(openPath),
     hasVault: !!vault,
     hasHead,
     canMerge,
@@ -1936,29 +2012,6 @@ export function App(): JSX.Element {
       offPlugins = activatePlugins(host, enabledBuiltins)
     })()
 
-    // Plugins externos: la carga es async (lee la fuente por IPC y la evalúa),
-    // así que se activan aparte y se limpian en el unmount aunque lleguen tarde.
-    let offExternal: { dispose: () => void } | null = null
-    void (async () => {
-      const { entries, errors } = await loadExternalPlugins()
-      if (cancelled) return
-      if (entries.length > 0) {
-        // Plugins de terceros: cada uno corre AISLADO en su iframe sandbox (origen
-        // opaco, sin red ni acceso a window.geode) y habla por un puente async.
-        try {
-          const runtimeSource = await fetch(iframeRuntimeUrl).then((r) => r.text())
-          if (cancelled) return
-          offExternal = activateExternalViaBridge(host, entries, runtimeSource)
-        } catch (e) {
-          console.error('[plugins] no se pudo cargar el runtime del sandbox:', e)
-          setToast(t('No se pudieron cargar los plugins instalados.'))
-        }
-      }
-      if (errors.length > 0) {
-        setToast(t('Plugins con error: {ids}', { ids: errors.map((e) => e.id).join(', ') }))
-      }
-    })()
-
     const api = (): typeof commandApiRef.current => commandApiRef.current
     // Comandos no-git: siempre registrados. Los de superficie git (crear rama,
     // integrar, push, árbol de versiones) NO viven acá: se registran sólo en
@@ -1977,6 +2030,9 @@ export function App(): JSX.Element {
       host.registerCommand({ id: 'core.previewBeside', title: t('Abrir vista previa al lado (en vivo)'), category: t('Vista'), run: () => api().previewBeside(), isEnabled: () => api().hasOpenPath }),
       host.registerCommand({ id: 'core.rewindNote', title: t('Volver atrás esta nota'), category: t('Núcleo'), run: () => api().rewind('note'), isEnabled: () => api().hasOpenNote }),
       host.registerCommand({ id: 'core.rewindSection', title: t('Volver atrás esta sección'), category: t('Núcleo'), run: () => api().rewind('section'), isEnabled: () => api().hasOpenNote }),
+      host.registerCommand({ id: 'core.draft', title: t('Alternar entre la nota y su borrador'), category: t('Núcleo'), run: () => api().toggleDraft(), isEnabled: () => api().hasOpenNote }),
+      host.registerCommand({ id: 'core.map', title: t('Mapa de enlaces'), category: t('Vista'), run: () => api().openMap() }),
+      host.registerCommand({ id: 'core.newView', title: t('Nueva vista en tabla'), category: t('Vista'), run: () => api().addView() }),
       host.registerCommand({ id: 'core.splitRight', title: t('Dividir editor a la derecha'), category: t('Vista'), run: () => api().splitRight() }),
       host.registerCommand({ id: 'core.splitDown', title: t('Dividir editor abajo'), category: t('Vista'), run: () => api().splitDown() }),
       // Re-lanzar el recorrido guiado: Capa 0 (categoría 'Ayuda'), NUNCA en el
@@ -1987,7 +2043,6 @@ export function App(): JSX.Element {
       cancelled = true
       cmds.forEach((c) => c.dispose())
       offPlugins?.dispose()
-      offExternal?.dispose()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -2041,6 +2096,36 @@ export function App(): JSX.Element {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [splitPane, host])
+
+  useEffect(() => {
+    // Plugins externos: la carga es async (lee la fuente por IPC y la evalúa),
+    // así que se activan aparte y se limpian en el unmount aunque lleguen tarde.
+    let cancelled = false
+    let offExternal: { dispose: () => void } | null = null
+    void (async () => {
+      const { entries, errors } = await loadExternalPlugins()
+      if (cancelled) return
+      if (entries.length > 0) {
+        // Plugins de terceros: cada uno corre AISLADO en su iframe sandbox (origen
+        // opaco, sin red ni acceso a window.geode) y habla por un puente async.
+        try {
+          const runtimeSource = await fetch(iframeRuntimeUrl).then((r) => r.text())
+          if (cancelled) return
+          offExternal = activateExternalViaBridge(host, entries, runtimeSource)
+        } catch (e) {
+          console.error('[plugins] no se pudo cargar el runtime del sandbox:', e)
+          setToast(t('No se pudieron cargar los plugins instalados.'))
+        }
+      }
+      if (errors.length > 0) {
+        setToast(t('Plugins con error: {ids}', { ids: errors.map((e) => e.id).join(', ') }))
+      }
+    })()
+    return () => {
+      cancelled = true
+      offExternal?.dispose()
+    }
+  }, [host, pluginsKey])
 
   // Toast: se desvanece solo.
   useEffect(() => {
@@ -2278,7 +2363,10 @@ export function App(): JSX.Element {
               <SearchPanel
                 focusNonce={searchFocus}
                 disabled={previewOid != null}
-                onOpen={(p, at) => void openNoteAt(p, at)}
+                onOpen={(p, at, beside) => {
+                  if (beside) void openNoteBeside(activePaneIdRef.current, p)
+                  else void openNoteAt(p, at)
+                }}
                 onClose={() => setSearchOpen(false)}
                 seed={searchSeed}
               />
@@ -2354,6 +2442,23 @@ export function App(): JSX.Element {
               />
             </SidebarSection>
           )}
+
+          <SidebarSection
+            id="vistas"
+            title={t('VISTAS')}
+            actions={
+              <button className="icon-btn" title={t('Nueva vista en tabla')} aria-label={t('Nueva vista en tabla')} disabled={previewOid != null} onClick={addView}>
+                <Plus size={14} />
+              </button>
+            }
+          >
+            <ViewsPanel
+              views={views}
+              openPath={openPath}
+              disabled={previewOid != null}
+              onOpen={(p) => void openNote(p, { pinned: true })}
+            />
+          </SidebarSection>
 
           <SidebarSection id="enlaces" title={t('ENLACES ENTRANTES')}>
             <BacklinksPanel
@@ -2480,6 +2585,7 @@ export function App(): JSX.Element {
               onNoteChange={onPaneNoteChange}
               onSaved={onPaneSaved}
               onBeforeRewind={snapshotPending}
+              onRemoveCopy={removeCopy}
               historyKey={graph?.head.oid ?? null}
               onRequestAi={(paneId) => requestAi(paneId)}
               registerHandle={registerPaneHandle}
@@ -2491,6 +2597,7 @@ export function App(): JSX.Element {
               onOpenTag={(t) => commandApiRef.current.openTag(t)}
               useWikilinks={!!obsidianCfg?.useWikilinks}
               inbox={inboxHost}
+              renderSpecial={renderSpecial}
               cornerAction={
                 <button
                   className={`icon-btn${agentOpen ? ' active' : ''}`}
@@ -2542,7 +2649,7 @@ export function App(): JSX.Element {
 
       <footer className="statusbar">
             <div className="status-left">
-              {openPath ? (
+              {openPath && !isSpecialPath(openPath) ? (
                 <>
                   <span>{stats.words === 1 ? t('{n} palabra', { n: stats.words }) : t('{n} palabras', { n: stats.words })}</span>
                   <span>{stats.chars === 1 ? t('{n} carácter', { n: stats.chars }) : t('{n} caracteres', { n: stats.chars })}</span>
@@ -2573,6 +2680,8 @@ export function App(): JSX.Element {
                   <span className="removed">−{lineStat.removed}</span>
                 </span>
               )}
+
+              <MeaningNotice onSettings={() => setSettingsOpen('general')} />
 
               <PluginStatusItems host={host} />
 
@@ -2804,6 +2913,7 @@ export function App(): JSX.Element {
           initialSection={typeof settingsOpen === 'string' ? settingsOpen : undefined}
           onClose={() => { setSettingsOpen(false); void refreshGithub(); void refreshAiUsage(); void refreshAdvanced() }}
           onConfigChange={setAiConfig}
+          onPluginsChanged={() => setPluginsKey((k) => k + 1)}
         />
       )}
 
@@ -2949,11 +3059,6 @@ function parentDir(path: string): string {
 function formatUsd(amount: number): string {
   if (amount === 0) return '$0'
   return amount < 1 ? `$${amount.toFixed(4)}` : `$${amount.toFixed(2)}`
-}
-
-/** Nombre de una tab: notas sin `.md`, imágenes con su extensión. */
-function tabName(path: string): string {
-  return displayName(path)
 }
 
 /** Todas las rutas de nota (hojas) de un árbol. */

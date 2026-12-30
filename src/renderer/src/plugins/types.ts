@@ -1,6 +1,6 @@
 import type { FC, ReactNode } from 'react'
 import type { Extension } from '@codemirror/state'
-import type { GitGraph, TreeNode } from '@shared/ipc'
+import type { GitGraph, TreeNode, PluginManifest } from '@shared/ipc'
 
 /** Algo que se puede deshacer (des-registrar un comando, panel, listener…). */
 export interface Disposable {
@@ -182,7 +182,7 @@ export interface PluginContext extends Workspace {
  */
 export type BridgeMessage =
   | { type: 'boot'; runtime: string }
-  | { type: 'init'; pluginId: string; source: string; theme?: 'dark' | 'light' }
+  | { type: 'init'; pluginId: string; source: string; theme?: 'dark' | 'light'; locale?: string }
   | { type: 'call'; id: number; method: string; args: unknown[] }
   | { type: 'result'; id: number; result: unknown }
   | { type: 'error'; id: number; message: string }
@@ -201,6 +201,8 @@ export type BridgeMessage =
 export interface PluginEntry {
   pluginId: string
   source: string
+  /** Para hacer cumplir sus permisos. */
+  manifest: PluginManifest
 }
 
 /**
@@ -250,6 +252,11 @@ export interface AsyncWorkspace {
   runCommand(id: string): Promise<void>
   /** Aviso breve (toast) al usuario. Async (v2). */
   notify(message: string): Promise<void>
+  /** Un dato propio del plugin que sobrevive al cierre (JSON, hasta 100 KB). (v3) */
+  storage: {
+    get(): Promise<unknown>
+    set(value: unknown): Promise<void>
+  }
 }
 
 /**

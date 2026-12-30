@@ -197,6 +197,10 @@ fn sync_between_computers_never_loses_anything() {
     assert_eq!(sa.cloud_copies, ["Nota (versión de la nube).md", "foto (versión de la nube).png"]);
     assert_eq!(read(&a, "Nota.md"), "uno (A)\nLOCAL\ntres (B)\n");
     assert_eq!(read(&a, "Nota (versión de la nube).md"), "uno (A)\nNUBE\ntres (B)\n");
+    let origin = git::cloud_origin(&a, "Nota.md", &sa.cloud_copies[0]).unwrap();
+    assert_eq!(origin["base"], "uno (A)\ndos (B)\ntres (B)\n");
+    assert!(origin["mine"].is_i64() && origin["theirs"].is_i64());
+    assert!(git::cloud_origin(&a, "Nota.md", "Nueva.md").unwrap()["base"].is_null());
     assert_eq!(fs::read(a.join("foto.png")).unwrap(), [0x89, 0, 0xaa]);
     assert_eq!(fs::read(a.join("foto (versión de la nube).png")).unwrap(), [0x89, 0, 0xbb]);
     assert_eq!(read(&a, "Otra.md"), "editada en B");
@@ -304,6 +308,14 @@ fn vault_files() {
     assert_eq!(v.search("estado:hecho letra").unwrap().len(), 1);
     assert_eq!(v.search("estado:hecho").unwrap()[0].matches[0].text, "estado:");
     assert_eq!(v.backlinks("sub/Canción.md").unwrap()[0].path, "Zeta.md");
+    let rows = v.table("sub", "estado:hecho").unwrap();
+    assert_eq!((rows.len(), &rows[0]["props"]["estado"]), (1, &serde_json::json!("hecho")));
+    assert!(v.table("", "estado:otro").unwrap().is_empty());
+    assert_eq!(v.table("", "zeta").unwrap().len(), 1);
+    assert_eq!(v.graph().unwrap(), serde_json::json!({"nodes": ["sub/Canción.md", "Zeta.md"], "links": [[0, 1]]}));
+    assert!(v.set_views(&serde_json::json!({"a": 1})).is_err());
+    v.set_views(&serde_json::json!([{"name": "A"}])).unwrap();
+    assert_eq!(v.views()[0]["name"], "A");
     v.rename("sub/Canción.md", "sub/Tema.md").unwrap();
     let plan = v.plan_link_updates("sub/Canción.md", "sub/Tema.md").unwrap();
     v.apply_link_updates(&plan).unwrap();

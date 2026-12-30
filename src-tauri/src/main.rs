@@ -6,6 +6,7 @@ mod ai_cli;
 mod attachments;
 mod core;
 mod dictation;
+mod drafts;
 mod eco;
 mod fsx;
 mod git;
@@ -15,6 +16,7 @@ mod inbox;
 mod ipc;
 mod links;
 mod mcp;
+mod meaning;
 mod net;
 mod obsidian;
 mod plugins;
@@ -147,6 +149,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         eprintln!("[dictado] el atajo lo usa otra aplicación");
     }
     std::thread::spawn(core::watch);
+    std::thread::spawn(meaning::watch);
     std::thread::spawn(move || updates::watch(handle));
     Ok(())
 }

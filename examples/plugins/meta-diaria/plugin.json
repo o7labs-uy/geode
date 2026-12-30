@@ -1,0 +1,10 @@
+{
+  "id": "meta-diaria",
+  "name": "Meta diaria",
+  "version": "1.0.0",
+  "description": "Cuánto te falta escribir hoy.",
+  "author": "Geode",
+  "main": "main.js",
+  "apiVersion": 3,
+  "permissions": ["note:active"]
+}
