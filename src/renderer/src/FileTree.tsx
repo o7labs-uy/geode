@@ -12,12 +12,9 @@ export interface FileTreeProps {
   selectedPath: string | null
   /** Ruta que está en edición de nombre (input inline), o null. */
   editingPath: string | null
-  /** Ruta a revelar: sus carpetas ancestro se auto-expanden (p. ej. al crear). */
-  revealPath: string | null
-  /** Estado por defecto de las carpetas (para colapsar/expandir todo). */
-  defaultExpanded: boolean
-  /** Cambia cada vez que se pide colapsar/expandir todo: reinicia el estado. */
-  collapseVersion: number
+  /** Carpetas abiertas; el resto se ve cerrado. */
+  openFolders: string[]
+  onToggleFolder: (path: string) => void
   /** Abre una nota. Sin `pinned` = preview temporal (un click); `{ pinned: true }` = permanente (doble click). */
   onOpen: (path: string, opts?: { pinned: boolean }) => void
   /** Selecciona un nodo (click en archivo o carpeta). */
@@ -72,19 +69,10 @@ function TreeItem({
   depth,
   ...props
 }: { node: TreeNode; depth: number } & Omit<FileTreeProps, 'nodes'>): JSX.Element {
-  const { openPath, selectedPath, editingPath, revealPath, defaultExpanded, collapseVersion, onOpen, onSelect, onContext, onRename, onRenameCancel, onDelete, onStartRename, renameError, renameSeed, onMoveNode } = props
-  const [expanded, setExpanded] = useState(defaultExpanded)
+  const { openPath, selectedPath, editingPath, openFolders, onToggleFolder, onOpen, onSelect, onContext, onRename, onRenameCancel, onDelete, onStartRename, renameError, renameSeed, onMoveNode } = props
+  const expanded = openFolders.includes(node.path)
   // Resaltado del drop-target: solo las carpetas son destino de un arrastre.
   const [dragOver, setDragOver] = useState(false)
-
-  // "Colapsar/expandir todo": al cambiar la señal, reiniciar al estado pedido.
-  useEffect(() => setExpanded(defaultExpanded), [collapseVersion, defaultExpanded])
-
-  // Auto-expandir si hay que revelar algo que está dentro de esta carpeta
-  // (p. ej. una nota recién creada, para que aparezca su input de nombre).
-  useEffect(() => {
-    if (node.isDir && revealPath && revealPath.startsWith(`${node.path}/`)) setExpanded(true)
-  }, [revealPath, node.isDir, node.path])
 
   const editing = editingPath === node.path
   const selected = selectedPath === node.path
@@ -163,7 +151,7 @@ function TreeItem({
           }}
           onClick={() => {
             onSelect(node)
-            setExpanded((v) => !v)
+            onToggleFolder(node.path)
           }}
           onKeyDown={onKeyDown}
           onContextMenu={(e) => {

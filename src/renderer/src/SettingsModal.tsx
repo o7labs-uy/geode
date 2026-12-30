@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { JSX } from 'react'
-import { Check, RefreshCw, Cloud, Sparkles, Puzzle, FolderOpen, AlertTriangle, Clock, SlidersHorizontal, Monitor, Sun, Moon, Mic, KeyRound, Terminal, Copy, Keyboard, Brain, Languages, Inbox } from 'lucide-react'
+import { Check, RefreshCw, Cloud, Sparkles, Puzzle, AlertTriangle, Clock, SlidersHorizontal, Monitor, Sun, Moon, Mic, KeyRound, Terminal, Copy, Keyboard, Brain, Languages, Inbox, HelpCircle, Bot } from 'lucide-react'
 import type {
   AiCliStatus,
   CliEngine,
@@ -9,13 +9,13 @@ import type {
   AiEngineTest,
   AiModel,
   DeviceFlowStart,
-  GithubConfig,
-  InstalledPlugin
+  GithubConfig
 } from '@shared/ipc'
 import { CLI_ENGINES, CLI_SPECS } from '@shared/aiEngines'
-import { BUILTIN_PLUGINS } from './plugins'
+import { PluginSettings } from './PluginSettings'
 import { getThemePref, setThemePref, type ThemePref } from './theme'
 import { LOCALES, getLocale, t, type LocalePref } from '@shared/i18n'
+import { useEscape } from './useEscape'
 import { tx } from './i18n'
 import { PREF_FORMAT_TOOLBAR, PREF_SPELLCHECK, useBoolPref } from './prefs'
 import { InboxSettings } from './InboxSettings'
@@ -24,17 +24,23 @@ import { McpSettings } from './McpSettings'
 import { ShortcutsSettings } from './ShortcutsSettings'
 import { labelOf, useShortcuts } from './shortcuts'
 import { TranscriptionSettings } from './TranscriptionSettings'
+import { MeaningSettings } from './Meaning'
 import { UpdateSettings } from './UpdateSettings'
 
 interface SettingsModalProps {
   /** Sección con la que se abre. */
   initialSection?: Section
   onClose: () => void
+  /** Cierra los ajustes y arranca el recorrido guiado. */
+  onShowTour: () => void
+  /** Cierra los ajustes y abre el agente, con la pregunta ya escrita si viene. */
+  onAskAgent: (question?: string) => void
   onConfigChange: (config: AiConfig) => void
+  onPluginsChanged: () => void
 }
 
 /** Secciones del panel de ajustes (aside izquierdo). */
-export type Section = 'general' | 'inbox' | 'shortcuts' | 'ai' | 'mcp' | 'github' | 'plugins' | 'snapshots'
+export type Section = 'general' | 'inbox' | 'shortcuts' | 'ai' | 'mcp' | 'github' | 'plugins' | 'snapshots' | 'help'
 
 /** USD por token → texto "$X/M" (por millón de tokens), o "gratis"/"—". */
 function perMillion(perToken: string | null): string {
@@ -47,7 +53,8 @@ function perMillion(perToken: string | null): string {
 }
 
 /** Ajustes de IA: API key de OpenRouter, modelo (con precios) y activación. */
-export function SettingsModal({ initialSection = 'ai', onClose, onConfigChange }: SettingsModalProps): JSX.Element {
+export function SettingsModal({ initialSection = 'ai', onClose, onShowTour, onAskAgent, onConfigChange, onPluginsChanged }: SettingsModalProps): JSX.Element {
+  useEscape(onClose)
   const [section, setSection] = useState<Section>(initialSection)
   const [themePref, setThemePrefState] = useState<ThemePref>(getThemePref)
   const [langPref, setLangPref] = useState<LocalePref>('system')
@@ -102,15 +109,6 @@ export function SettingsModal({ initialSection = 'ai', onClose, onConfigChange }
 
   // Modo Avanzado (interruptor de las superficies git; default off)
   const [advanced, setAdvanced] = useState(false)
-
-  // Plugins externos
-  const [extPlugins, setExtPlugins] = useState<InstalledPlugin[]>([])
-  // Mapa de habilitados de los built-ins (id → on). Ausente = ON por defecto.
-  const [builtinEnabled, setBuiltinEnabled] = useState<Record<string, boolean>>({})
-  const refreshPlugins = useCallback(async () => {
-    setExtPlugins(await window.geode.plugins.list())
-    setBuiltinEnabled(await window.geode.plugins.getEnabled())
-  }, [])
 
   const apply = useCallback(
     (c: AiConfig) => {
@@ -170,21 +168,8 @@ export function SettingsModal({ initialSection = 'ai', onClose, onConfigChange }
       } catch {
         setAdvanced(false)
       }
-      void refreshPlugins()
     })()
-  }, [apply, loadModels, detect, refreshPlugins])
-
-  const togglePlugin = async (id: string, enabled: boolean): Promise<void> => {
-    setExtPlugins(await window.geode.plugins.setEnabled(id, enabled))
-  }
-
-  // Toggle de un built-in: persiste vía setEnabled y relee el mapa para reflejar
-  // el nuevo estado (el retorno de setEnabled es la lista de externos, que acá
-  // no usamos). El cambio se aplica al reiniciar la app.
-  const toggleBuiltin = async (id: string, enabled: boolean): Promise<void> => {
-    await window.geode.plugins.setEnabled(id, enabled)
-    setBuiltinEnabled(await window.geode.plugins.getEnabled())
-  }
+  }, [apply, loadModels, detect])
 
   const changeCadence = async (value: number | null): Promise<void> => {
     const cfg = await window.geode.snapshots.set(value)
@@ -329,10 +314,34 @@ export function SettingsModal({ initialSection = 'ai', onClose, onConfigChange }
             <button className={section === 'plugins' ? 'active' : ''} onClick={() => setSection('plugins')}>
               <Puzzle size={15} /> {t('Plugins')}
             </button>
+            <button className={section === 'help' ? 'active' : ''} onClick={() => setSection('help')}>
+              <HelpCircle size={15} /> {t('Ayuda')}
+            </button>
           </nav>
 
           <div className="settings-content">
             {section === 'inbox' && <InboxSettings />}
+
+            {section === 'help' && (
+              <section className="settings-section">
+                <h2><HelpCircle size={18} /> {t('Ayuda')}</h2>
+                <p className="modal-sub">
+                  {t('La ayuda de Geode es el agente: preguntale cómo se hace algo y te explica los pasos. Está en el icono del robot, arriba a la derecha, o con {key}.', { key: labelOf('agent', shortcuts.bindings) })}
+                </p>
+                <div className="help-actions">
+                  <button className="primary" onClick={() => onAskAgent()}><Bot size={14} /> {t('Preguntarle al agente')}</button>
+                  {[t('¿Cómo recupero algo que borré?'), t('¿Cómo respaldo mis notas en la nube?'), t('¿Cómo funciona la bandeja?')].map((q) => (
+                    <button key={q} onClick={() => onAskAgent(q)}>{q}</button>
+                  ))}
+                </div>
+
+                <div className="field-label">{t('Tour')}</div>
+                <p className="hint">{t('Un recorrido corto por las partes de la ventana.')}</p>
+                <div className="key-row">
+                  <button onClick={onShowTour}>{t('Ver el tour')}</button>
+                </div>
+              </section>
+            )}
 
             {section === 'general' && (
               <section className="settings-section">
@@ -342,7 +351,7 @@ export function SettingsModal({ initialSection = 'ai', onClose, onConfigChange }
                 </p>
 
                 <div className="field-label">{t('Apariencia')}</div>
-                <div className="theme-choices" role="radiogroup" aria-label={t('Tema')}>
+                <div className="segmented" role="radiogroup" aria-label={t('Tema')}>
                   {([
                     ['sistema', t('Como el sistema'), Monitor],
                     ['claro', t('Claro'), Sun],
@@ -352,7 +361,6 @@ export function SettingsModal({ initialSection = 'ai', onClose, onConfigChange }
                       key={value}
                       role="radio"
                       aria-checked={themePref === value}
-                      className={themePref === value ? 'active' : ''}
                       onClick={() => {
                         setThemePref(value)
                         setThemePrefState(value)
@@ -364,13 +372,12 @@ export function SettingsModal({ initialSection = 'ai', onClose, onConfigChange }
                 </div>
 
                 <div className="field-label">{t('Idioma')}</div>
-                <div className="theme-choices" role="radiogroup" aria-label={t('Idioma')}>
+                <div className="segmented" role="radiogroup" aria-label={t('Idioma')}>
                   {([['system', t('Como el sistema')], ...LOCALES.map((l) => [l.id, l.label])] as [LocalePref, string][]).map(([value, label]) => (
                     <button
                       key={value}
                       role="radio"
                       aria-checked={langPref === value}
-                      className={langPref === value ? 'active' : ''}
                       onClick={() => void changeLanguage(value)}
                     >
                       <Languages size={14} /> {label}
@@ -382,11 +389,9 @@ export function SettingsModal({ initialSection = 'ai', onClose, onConfigChange }
                 <label className="switch-row">
                   <input
                     type="checkbox"
-                    className="switch-input"
                     checked={formatToolbar}
                     onChange={(e) => setFormatToolbar(e.target.checked)}
                   />
-                  <span className="switch-track" aria-hidden="true" />
                   <span className="switch-text">{formatToolbar ? t('Visible arriba del editor') : t('Oculta (los atajos siguen funcionando)')}</span>
                 </label>
 
@@ -394,14 +399,14 @@ export function SettingsModal({ initialSection = 'ai', onClose, onConfigChange }
                 <label className="switch-row">
                   <input
                     type="checkbox"
-                    className="switch-input"
                     checked={spellcheck && spellLangs?.length !== 0}
                     disabled={spellLangs?.length === 0}
                     onChange={(e) => setSpellcheck(e.target.checked)}
                   />
-                  <span className="switch-track" aria-hidden="true" />
                   <span className="switch-text">{spellText()}</span>
                 </label>
+
+                <MeaningSettings />
 
                 <UpdateSettings />
 
@@ -409,11 +414,9 @@ export function SettingsModal({ initialSection = 'ai', onClose, onConfigChange }
                 <label className="switch-row">
                   <input
                     type="checkbox"
-                    className="switch-input"
                     checked={advanced}
                     onChange={(e) => void changeAdvanced(e.target.checked)}
                   />
-                  <span className="switch-track" aria-hidden="true" />
                   <span className="switch-text">{advanced ? t('Activado') : t('Desactivado')}</span>
                 </label>
               </section>
@@ -674,7 +677,7 @@ export function SettingsModal({ initialSection = 'ai', onClose, onConfigChange }
                     <p className="hint">{t('Esperando que autorices…')}</p>
                   </div>
                 ) : (
-                  <button onClick={() => void connectGithub()} disabled={connecting}>
+                  <button className="primary" onClick={() => void connectGithub()} disabled={connecting}>
                     {connecting ? t('conectando…') : t('Conectar mi cuenta')}
                   </button>
                 )}
@@ -705,93 +708,7 @@ export function SettingsModal({ initialSection = 'ai', onClose, onConfigChange }
               </section>
             )}
 
-            {section === 'plugins' && (
-              <section className="settings-section">
-                <h2><Puzzle size={18} /> {t('Plugins')}</h2>
-
-                <div className="ps-group-head">
-                  <h3>{t('Integrados')}</h3>
-                </div>
-                <p className="modal-sub">
-                  {t('Vienen incluidos con Geode y están activos por defecto. Al desactivar uno, el cambio se aplica al reiniciar la app.')}
-                </p>
-                <ul className="plugin-settings-list">
-                  {BUILTIN_PLUGINS.map((p) => (
-                    <li key={p.id} className="plugin-settings-row">
-                      <div className="ps-info">
-                        <div className="ps-name">{p.name}</div>
-                        <div className="ps-id">{p.id}</div>
-                        {p.description && <div className="ps-desc">{p.description}</div>}
-                      </div>
-                      <label
-                        className="ps-toggle"
-                        title={(builtinEnabled[p.id] ?? true) ? t('Activado') : t('Desactivado')}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={builtinEnabled[p.id] ?? true}
-                          onChange={(e) => void toggleBuiltin(p.id, e.target.checked)}
-                        />
-                        {(builtinEnabled[p.id] ?? true) ? t('activado') : t('desactivado')}
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-
-                <div className="ps-group-head">
-                  <h3>{t('Instalados')}</h3>
-                  <div className="ps-actions">
-                    <button className="icon-btn" title={t('Recargar lista')} onClick={() => void refreshPlugins()}>
-                      <RefreshCw size={14} />
-                    </button>
-                    <button onClick={() => void window.geode.plugins.openDir()}>
-                      <FolderOpen size={14} /> {t('Abrir carpeta')}
-                    </button>
-                  </div>
-                </div>
-                <p className="modal-sub">
-                  {tx('Poné cada plugin en su propia carpeta dentro de la carpeta de plugins, con un {file}. Los cambios de activación se aplican al reiniciar la app.', {
-                    file: <code>plugin.json</code>
-                  })}
-                </p>
-
-                {extPlugins.length === 0 ? (
-                  <p className="plugin-empty">{t('No hay plugins instalados todavía.')}</p>
-                ) : (
-                  <ul className="plugin-settings-list">
-                    {extPlugins.map((p) => (
-                      <li key={p.manifest.id} className="plugin-settings-row">
-                        <div className="ps-info">
-                          <div className="ps-name">
-                            {p.manifest.name}
-                            <span className="ps-ver">v{p.manifest.version}</span>
-                          </div>
-                          <div className="ps-id">{p.manifest.id}</div>
-                          {p.manifest.description && <div className="ps-desc">{p.manifest.description}</div>}
-                          {p.error && (
-                            <div className="ps-err"><AlertTriangle size={12} /> {p.error}</div>
-                          )}
-                        </div>
-                        {!p.error && (
-                          <label className="ps-toggle" title={p.enabled ? t('Activado') : t('Desactivado')}>
-                            <input
-                              type="checkbox"
-                              checked={p.enabled}
-                              onChange={(e) => void togglePlugin(p.manifest.id, e.target.checked)}
-                            />
-                            {p.enabled ? t('activado') : t('desactivado')}
-                          </label>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-
-                <p className="hint">
-                  {tx('Abrí la paleta de comandos con {key} para ver lo que aportan.', { key: <b>Ctrl+P</b> })}
-                </p>
-              </section>
-            )}
+            {section === 'plugins' && <PluginSettings onChanged={onPluginsChanged} />}
 
             {section === 'mcp' && <McpSettings />}
 

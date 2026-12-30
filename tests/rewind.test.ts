@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compareLines, headingAt, NoteTimeline, parseBlocks, replaceScope, scopeOf } from '../src/shared/rewind'
+import { compareLines, headingAt, insertAfter, NoteTimeline, parseBlocks, replaceScope, scopeOf } from '../src/shared/rewind'
 
 const timeline = (...texts: string[]): NoteTimeline =>
   new NoteTimeline(texts.map((text, i) => ({ oid: `v${i}`, message: '', timestamp: i, author: '', text })))
@@ -87,5 +87,38 @@ describe('volver atrás por partes', () => {
       lines.map((l) => l.filter((p) => p.op !== skip)).filter((l) => l.length).map((l) => l.map((p) => p.text).join('')).join('\n')
     expect(side('back')).toBe(now)
     expect(side('gone')).toBe(past)
+  })
+})
+
+describe('párrafos borrados', () => {
+  const V = '# Web\n\nIntro del sitio.\n\nContacto: Lucía, de compras.\n\nPlazo de seis semanas.\n'
+  const NOW = V.replace('Contacto: Lucía, de compras.\n\n', '')
+
+  it('quedan donde estaban y vuelven a su lugar', () => {
+    const tl = timeline(V, NOW)
+    const gone = tl.deleted(NOW)
+    expect([...gone]).toEqual([[1, [{ text: 'Contacto: Lucía, de compras.', timestamp: 0 }]]])
+    expect(insertAfter(NOW, tl.blocks(NOW), 1, gone.get(1)![0].text)).toBe(V)
+  })
+
+  it('no confunde lo editado, lo movido ni lo que volvió', () => {
+    expect(timeline(V, V).deleted(V.replace('seis', 'ocho')).size).toBe(0)
+    const moved = '# Web\n\nPlazo de seis semanas.\n\nIntro del sitio.\n\nContacto: Lucía, de compras.\n'
+    expect(timeline(V).deleted(moved).size).toBe(0)
+    expect(timeline(V, NOW, V).deleted(V).size).toBe(0)
+  })
+
+  it('sigue el lugar aunque el resto haya cambiado después', () => {
+    const later = NOW.replace('Intro del sitio.', 'Intro del sitio nuevo.') + '\nUn cierre más largo acá.\n'
+    expect([...timeline(V, NOW, later).deleted(later).keys()]).toEqual([1])
+  })
+
+  it('una sección entera es una sola cosa; al principio va tras las propiedades', () => {
+    const full = '---\nx: 1\n---\nPrimero, un aviso largo.\n\n## Precio\n\nDos rondas de cambios.\n\n## Fin\n\nChau a todos.\n'
+    const cut = '---\nx: 1\n---\n## Fin\n\nChau a todos.\n'
+    const tl = timeline(full, cut)
+    const gone = tl.deleted(cut).get(-1)!
+    expect(gone.map((g) => g.text)).toEqual(['Primero, un aviso largo.\n\n## Precio\n\nDos rondas de cambios.'])
+    expect(insertAfter(cut, tl.blocks(cut), -1, gone[0].text)).toBe(full.replace('---\nPrimero', '---\n\nPrimero'))
   })
 })

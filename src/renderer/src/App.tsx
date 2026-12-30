@@ -13,6 +13,7 @@ import {
   Trash2,
   GitMerge,
   GitBranchPlus,
+  Plus,
   Cloud,
   Coins,
   Terminal,
@@ -45,12 +46,18 @@ import type { AiConfig, AiUsage, AppInfo, BackupOnboarding, GitGraph, GithubConf
 import { type EditorContext, type EditorHandle } from './editor/CodeMirrorEditor'
 import { suppressNextEditorAutoFocus } from './editor/focusControl'
 import { PaneView } from './PaneView'
-import { type PaneHandle, type TabDrag } from './EditorPane'
+import { tabName, type PaneHandle, type TabDrag } from './EditorPane'
+import { ViewsPanel } from './ViewsPanel'
+import { TableView } from './TableView'
+import { MapView } from './MapView'
+import { MeaningNotice } from './Meaning'
+import { isSpecialPath, MAP_PATH, newView, parseViews, tableName, tablePath, type TableView as SavedView } from '@shared/views'
 import {
   makeLeaf,
   firstLeaf,
   findLeaf,
   allLeaves,
+  openBeside,
   openInLeaf,
   pinTab,
   updateLeaf,
@@ -62,6 +69,7 @@ import {
   restoreLayout,
   serializeLayout,
   removePathEverywhere,
+  renameTab,
   keepOnly,
   setSizes,
   type PaneLayout,
@@ -69,11 +77,12 @@ import {
 } from './paneTree'
 import { FileTree } from './FileTree'
 import { VaultSwitcher } from './VaultSwitcher'
-import { SidebarSection } from './SidebarSection'
-import { InboxPanel } from './InboxPanel'
+import { SidebarSection, SidebarView } from './SidebarSection'
+import { ancestorsOf, renameOpen, useOpenFolders } from './openFolders'
+import { InboxFolder, InboxPanel } from './InboxPanel'
 import { friendlyAiError } from './ai/friendlyError'
 import type { InboxHost } from './InboxView'
-import { ActivityBar } from './ActivityBar'
+import { ActivityBar, type SidebarViewId } from './ActivityBar'
 import { BranchSwitcher } from './BranchSwitcher'
 import { BranchDialog } from './BranchDialog'
 import { ConfirmDeleteDialog } from './ConfirmDeleteDialog'
@@ -166,8 +175,6 @@ export function App(): JSX.Element {
   const [tree, setTree] = useState<TreeNode[]>([])
   // Explorador estilo Obsidian: orden A-Z/Z-A y colapsar/expandir todo.
   const [sortAsc, setSortAsc] = useState(true)
-  const [allExpanded, setAllExpanded] = useState(true)
-  const [collapseVersion, setCollapseVersion] = useState(0)
   // Área de edición: árbol de paneles recursivo (estilo VSCode). La hoja inicial
   // se crea una sola vez para que `panes` y `activePaneId` compartan su id.
   const initialLeaf = useMemo(() => makeLeaf(), [])
@@ -224,6 +231,10 @@ export function App(): JSX.Element {
   const [selected, setSelected] = useState<{ path: string; isDir: boolean } | null>(null)
   /** Ruta a revelar en el árbol (auto-expande sus carpetas ancestro). */
   const [revealPath, setRevealPath] = useState<string | null>(null)
+  const [openFolders, setOpenFolders] = useOpenFolders(vault?.root ?? null)
+  useEffect(() => {
+    if (revealPath) setOpenFolders((open) => [...open, ...ancestorsOf(revealPath)])
+  }, [revealPath, setOpenFolders])
   /** Ancho del sidebar (px), redimensionable y persistido. */
   const [sidebarWidth, setSidebarWidth] = useState(() => {
     const saved = Number(localStorage.getItem('geode.sidebarWidth'))
@@ -254,6 +265,8 @@ export function App(): JSX.Element {
   const [switcherOpen, setSwitcherOpen] = useState(false)
   /** Notas favoritas de la bóveda (persisten en .geode/marcadores.json). */
   const [bookmarks, setBookmarks] = useState<string[]>([])
+  /** Vistas en tabla guardadas en este cuaderno. */
+  const [views, setViews] = useState<SavedView[]>([])
   /** Notas abiertas hace poco (por dispositivo y bóveda), la más reciente primero. */
   const [recent, setRecent] = useState<string[]>([])
   /** Nota que se está exportando a PDF (se dibuja en la vista de impresión). */
@@ -263,12 +276,18 @@ export function App(): JSX.Element {
   const [rootDragOver, setRootDragOver] = useState(false)
   /** Refresco desde disco en curso: alimenta el `.spin` del icono RefreshCw. */
   const [refreshing, setRefreshing] = useState(false)
+  /** Qué muestra la barra lateral; se elige en el riel izquierdo. */
+  const [sidebarView, setSidebarView] = useState<SidebarViewId>('notas')
+  // Renombrar (también al crear) y el recorrido usan el árbol y la línea de tiempo:
+  // se ajusta en el render, así el campo de nombre ya está visible al enfocarse.
+  if (sidebarView !== 'notas' && (editingPath || tour.active)) setSidebarView('notas')
   /** Panel de búsqueda (Ctrl+Shift+F) visible; el nonce re-enfoca su input. */
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchFocus, setSearchFocus] = useState(0)
   /** Panel del agente (Ctrl+Shift+A) visible; el nonce re-enfoca su campo. */
   const [agentOpen, setAgentOpen] = useState(false)
   const [agentFocus, setAgentFocus] = useState(0)
+  const [agentSeed, setAgentSeed] = useState('')
   /** Consulta inyectada en la búsqueda (click en una #etiqueta). */
   const [searchSeed, setSearchSeed] = useState<{ text: string; nonce: number } | null>(null)
   /** Configuración de Obsidian de la bóveda abierta (estilo de enlaces, adjuntos). */
@@ -284,6 +303,8 @@ export function App(): JSX.Element {
   const hostRef = useRef<PluginHost | null>(null)
   if (!hostRef.current) hostRef.current = new PluginHost()
   const host = hostRef.current
+  /** Sube al instalar, quitar o activar un plugin externo: se vuelven a cargar. */
+  const [pluginsKey, setPluginsKey] = useState(0)
 
   // Panel activo y su nota (derivados del árbol). Los refs se mantienen frescos
   // para usarlos dentro de callbacks estables sin closures viejas.
@@ -546,11 +567,13 @@ export function App(): JSX.Element {
   const recentKey = vault ? `geode.recent.${vault.root}` : null
   useEffect(() => {
     setBookmarks([])
+    setViews([])
     if (!vault) {
       setRecent([])
       return
     }
     window.geode.vault.getBookmarks().then(setBookmarks).catch(() => setBookmarks([]))
+    window.geode.vault.getViews().then((v) => setViews(parseViews(v))).catch(() => setViews([]))
     try {
       const raw = recentKey ? JSON.parse(localStorage.getItem(recentKey) ?? '[]') : []
       setRecent(Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string') : [])
@@ -574,6 +597,13 @@ export function App(): JSX.Element {
       return next
     })
   }, [openPath, previewOid, recentKey])
+
+  const saveViews = useCallback((next: SavedView[]) => {
+    setViews(next)
+    window.geode.vault.setViews(next).catch((e) => {
+      setToast(e instanceof Error ? e.message : t('No se pudieron guardar las vistas'))
+    })
+  }, [])
 
   const saveBookmarks = useCallback((next: string[]) => {
     setBookmarks(next)
@@ -671,6 +701,50 @@ export function App(): JSX.Element {
     await flushAll() // no perder lo tipeado al cambiar de nota
     setPanes((prev) => openInLeaf(prev, activePaneIdRef.current, path, { preview: !opts?.pinned }))
   }, [flushAll])
+
+  /** Abre una nota en el panel de al lado: la tabla o el mapa siguen a la vista. */
+  const openNoteBeside = useCallback(async (paneId: string, path: string) => {
+    await flushAll()
+    const next = openBeside(panesRef.current, paneId, path)
+    setPanes(next.tree)
+    setActivePaneId(next.paneId)
+  }, [flushAll])
+
+  const addView = (): void => {
+    const base = t('Vista')
+    let name = base
+    for (let n = 2; views.some((v) => v.name === name); n++) name = `${base} ${n}`
+    saveViews([...views, newView(name)])
+    void openNote(tablePath(name), { pinned: true })
+  }
+
+  /** Lo que muestra una pestaña que no es una nota. */
+  const renderSpecial = (path: string, paneId: string): JSX.Element | null => {
+    if (previewOid != null) return <div className="placeholder">{t('Volvé al presente para ver esto.')}</div>
+    const open = (p: string): void => void openNoteBeside(paneId, p)
+    if (path === MAP_PATH) return <MapView refreshKey={backlinksKey} start={recent[0] ?? null} onOpen={open} />
+    const view = views.find((v) => v.name === tableName(path))
+    if (!view) return <div className="placeholder">{t('Esta vista ya no existe.')}</div>
+    const beside = allLeaves(panes).find((l) => l.id !== paneId)?.active ?? null
+    return (
+      <TableView
+        view={view}
+        names={views.filter((v) => v !== view).map((v) => v.name)}
+        folders={allFolders}
+        refreshKey={backlinksKey}
+        openPath={beside}
+        onChange={(next) => {
+          saveViews(views.map((v) => (v === view ? next : v)))
+          if (next.name !== view.name) setPanes((prev) => renameTab(prev, path, tablePath(next.name)))
+        }}
+        onRemove={() => {
+          saveViews(views.filter((v) => v !== view))
+          setPanes((prev) => removePathEverywhere(prev, path))
+        }}
+        onOpen={open}
+      />
+    )
+  }
 
   /** Selecciona `line:col` (+length) en el editor activo, sobre el texto `text`. */
   const revealIn = useCallback((text: string, at: { line: number; col: number; length: number }) => {
@@ -1101,6 +1175,7 @@ export function App(): JSX.Element {
     saveSession()
     sessionRootRef.current = null
     setVault(info)
+    setSidebarView('notas') // al cambiar de cuaderno se ven sus notas
     // Reset del área de edición a un único panel vacío.
     const leaf = makeLeaf()
     paneContentRef.current.clear()
@@ -1361,6 +1436,7 @@ export function App(): JSX.Element {
       }))
     )
     setSelected((s) => (s ? { ...s, path: remap(s.path) } : s))
+    setOpenFolders((open) => renameOpen(open, node.path, toRel))
     await refreshTree()
     // Sólo si cambió el NOMBRE (no el case): los enlaces resuelven sin mayúsculas.
     if (node.path.toLowerCase() !== toRel.toLowerCase()) await updateLinksAfterMove(node.path, toRel)
@@ -1400,6 +1476,7 @@ export function App(): JSX.Element {
       }))
     )
     setSelected((s) => (s ? { ...s, path: remap(s.path) } : s))
+    setOpenFolders((open) => renameOpen(open, fromPath, toRel))
     await refreshTree()
     await updateLinksAfterMove(fromPath, toRel)
   }, [refreshTree, flushAll, updateLinksAfterMove])
@@ -1448,6 +1525,14 @@ export function App(): JSX.Element {
     await refreshTree()
     void refreshGraph()
   }, [pendingDelete, tree, inbox, flushAll, refreshTree, refreshGraph])
+
+  /** Quita la copia de la nube de un conflicto resuelto. Antes de borrarla se guarda una versión. */
+  const removeCopy = useCallback(async (path: string) => {
+    await window.geode.vault.delete(path)
+    setPanes((prev) => removePathEverywhere(prev, path))
+    await refreshTree()
+    void refreshGraph()
+  }, [refreshTree, refreshGraph])
 
   /** Tras un cambio de working tree (checkout/merge/rama): cierra las tabs de notas
    *  que ya no existen y recarga el contenido de todos los paneles desde disco. */
@@ -1811,13 +1896,18 @@ export function App(): JSX.Element {
     return { chars, words, lines }
   }, [content])
 
-  const sortedTree = useMemo(() => sortTree(tree, sortAsc), [tree, sortAsc])
+  // La bandeja tiene su propia vista en el riel: no se repite en el explorador. En el
+  // viaje en el tiempo sí se lista, porque su vista solo muestra el presente.
+  const hiddenFolder = previewOid == null ? inbox?.config.inbox : undefined
+  const sortedTree = useMemo(
+    () => sortTree(hiddenFolder ? withoutFolder(tree, hiddenFolder) : tree, sortAsc),
+    [tree, hiddenFolder, sortAsc]
+  )
 
-  /** Colapsa o expande todas las carpetas del árbol de una. */
-  const toggleCollapseAll = useCallback(() => {
-    setAllExpanded((v) => !v)
-    setCollapseVersion((n) => n + 1)
-  }, [])
+  /** ¿Se ve alguna carpeta abierta? (las de adentro de una cerrada no cuentan). */
+  const anyFolderOpen = sortedTree.some((n) => n.isDir && openFolders.includes(n.path))
+  /** Cierra todas las carpetas o, si ya están cerradas, las abre. */
+  const toggleCollapseAll = (): void => setOpenFolders(() => (anyFolderOpen ? [] : allFolders))
 
   const hasHead = !!graph?.head.oid
   // Commit actualmente en preview (para el banner). null en el presente.
@@ -1827,8 +1917,23 @@ export function App(): JSX.Element {
   const canMerge = !!graph?.branches.find((b) => b.name === graph.head.branch)?.base
   const aiReady = !!aiConfig && aiConfig.enabled && aiConfig.ready
 
+  const closeSettings = (): void => {
+    setSettingsOpen(false)
+    void refreshGithub()
+    void refreshAiUsage()
+    void refreshAdvanced()
+  }
   const openInboxFolder = (): void => {
     window.geode.inbox.openFolder().catch((e) => host.notify(friendlyAiError(e, t('No se pudo abrir la carpeta de la bandeja'))))
+  }
+  /** Cambia la carpeta de la bandeja desde su propia vista. */
+  const saveInboxFolder = async (folder: string): Promise<void> => {
+    if (!inbox) return
+    try {
+      setInbox(await window.geode.inbox.setConfig({ ...inbox.config, inbox: folder }))
+    } catch (e) {
+      host.notify(friendlyAiError(e, t('No se pudieron guardar los ajustes de la bandeja')))
+    }
   }
   const inboxHost: InboxHost | null = inbox && {
     state: inbox,
@@ -1860,11 +1965,14 @@ export function App(): JSX.Element {
     togglePreview: () => paneHandles.current.get(activePaneIdRef.current)?.togglePreview(),
     previewBeside: () => void previewBeside(activePaneIdRef.current),
     rewind: (kind: 'note' | 'section') => paneHandles.current.get(activePaneIdRef.current)?.rewind(kind),
+    toggleDraft: () => paneHandles.current.get(activePaneIdRef.current)?.toggleDraft(),
     openSearch: () => {
+      setSidebarView('notas')
       setSearchOpen(true)
       setSearchFocus((n) => n + 1)
     },
-    openAgent: () => {
+    openAgent: (question = '') => {
+      setAgentSeed(question)
       setAgentOpen(true)
       setAgentFocus((n) => n + 1)
     },
@@ -1873,6 +1981,7 @@ export function App(): JSX.Element {
       else void startDictation('cursor')
     },
     openTag: (tag: string) => {
+      setSidebarView('notas')
       setSearchOpen(true)
       setSearchSeed({ text: `#${tag.replace(/^#/, '')}`, nonce: Date.now() })
     },
@@ -1882,6 +1991,8 @@ export function App(): JSX.Element {
     },
     toggleGraph,
     quickOpen: () => setSwitcherOpen(true),
+    openMap: () => void openNote(MAP_PATH, { pinned: true }),
+    addView,
     toggleBookmark: () => {
       if (openPath && isNotePath(openPath)) toggleBookmark(openPath)
     },
@@ -1894,7 +2005,7 @@ export function App(): JSX.Element {
     createBranch: () => { if (graph?.head.oid) setBranchFrom(graph.head.oid) },
     merge: () => void mergeBranch(),
     push: () => void doPush(),
-    hasOpenPath: !!openPath,
+    hasOpenPath: !!openPath && !isSpecialPath(openPath),
     hasVault: !!vault,
     hasHead,
     canMerge,
@@ -1944,29 +2055,6 @@ export function App(): JSX.Element {
       offPlugins = activatePlugins(host, enabledBuiltins)
     })()
 
-    // Plugins externos: la carga es async (lee la fuente por IPC y la evalúa),
-    // así que se activan aparte y se limpian en el unmount aunque lleguen tarde.
-    let offExternal: { dispose: () => void } | null = null
-    void (async () => {
-      const { entries, errors } = await loadExternalPlugins()
-      if (cancelled) return
-      if (entries.length > 0) {
-        // Plugins de terceros: cada uno corre AISLADO en su iframe sandbox (origen
-        // opaco, sin red ni acceso a window.geode) y habla por un puente async.
-        try {
-          const runtimeSource = await fetch(iframeRuntimeUrl).then((r) => r.text())
-          if (cancelled) return
-          offExternal = activateExternalViaBridge(host, entries, runtimeSource)
-        } catch (e) {
-          console.error('[plugins] no se pudo cargar el runtime del sandbox:', e)
-          setToast(t('No se pudieron cargar los plugins instalados.'))
-        }
-      }
-      if (errors.length > 0) {
-        setToast(t('Plugins con error: {ids}', { ids: errors.map((e) => e.id).join(', ') }))
-      }
-    })()
-
     const api = (): typeof commandApiRef.current => commandApiRef.current
     // Comandos no-git: siempre registrados. Los de superficie git (crear rama,
     // integrar, push, árbol de versiones) NO viven acá: se registran sólo en
@@ -1985,17 +2073,19 @@ export function App(): JSX.Element {
       host.registerCommand({ id: 'core.previewBeside', title: t('Abrir vista previa al lado (en vivo)'), category: t('Vista'), run: () => api().previewBeside(), isEnabled: () => api().hasOpenPath }),
       host.registerCommand({ id: 'core.rewindNote', title: t('Volver atrás esta nota'), category: t('Núcleo'), run: () => api().rewind('note'), isEnabled: () => api().hasOpenNote }),
       host.registerCommand({ id: 'core.rewindSection', title: t('Volver atrás esta sección'), category: t('Núcleo'), run: () => api().rewind('section'), isEnabled: () => api().hasOpenNote }),
+      host.registerCommand({ id: 'core.draft', title: t('Alternar entre la nota y su borrador'), category: t('Núcleo'), run: () => api().toggleDraft(), isEnabled: () => api().hasOpenNote }),
+      host.registerCommand({ id: 'core.map', title: t('Mapa de enlaces'), category: t('Vista'), run: () => api().openMap() }),
+      host.registerCommand({ id: 'core.newView', title: t('Nueva vista en tabla'), category: t('Vista'), run: () => api().addView() }),
       host.registerCommand({ id: 'core.splitRight', title: t('Dividir editor a la derecha'), category: t('Vista'), run: () => api().splitRight() }),
       host.registerCommand({ id: 'core.splitDown', title: t('Dividir editor abajo'), category: t('Vista'), run: () => api().splitDown() }),
       // Re-lanzar el recorrido guiado: Capa 0 (categoría 'Ayuda'), NUNCA en el
       // bloque git avanzado. Re-verlo no resetea 'seen' (launch no persiste).
-      host.registerCommand({ id: 'core.tour', title: t('Ver el recorrido guiado'), category: t('Ayuda'), run: () => tourRef.current() })
+      host.registerCommand({ id: 'core.tour', title: t('Ver el tour'), category: t('Ayuda'), run: () => tourRef.current() })
     ]
     return () => {
       cancelled = true
       cmds.forEach((c) => c.dispose())
       offPlugins?.dispose()
-      offExternal?.dispose()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -2050,6 +2140,36 @@ export function App(): JSX.Element {
     return () => window.removeEventListener('keydown', onKey)
   }, [splitPane, host])
 
+  useEffect(() => {
+    // Plugins externos: la carga es async (lee la fuente por IPC y la evalúa),
+    // así que se activan aparte y se limpian en el unmount aunque lleguen tarde.
+    let cancelled = false
+    let offExternal: { dispose: () => void } | null = null
+    void (async () => {
+      const { entries, errors } = await loadExternalPlugins()
+      if (cancelled) return
+      if (entries.length > 0) {
+        // Plugins de terceros: cada uno corre AISLADO en su iframe sandbox (origen
+        // opaco, sin red ni acceso a window.geode) y habla por un puente async.
+        try {
+          const runtimeSource = await fetch(iframeRuntimeUrl).then((r) => r.text())
+          if (cancelled) return
+          offExternal = activateExternalViaBridge(host, entries, runtimeSource)
+        } catch (e) {
+          console.error('[plugins] no se pudo cargar el runtime del sandbox:', e)
+          setToast(t('No se pudieron cargar los plugins instalados.'))
+        }
+      }
+      if (errors.length > 0) {
+        setToast(t('Plugins con error: {ids}', { ids: errors.map((e) => e.id).join(', ') }))
+      }
+    })()
+    return () => {
+      cancelled = true
+      offExternal?.dispose()
+    }
+  }, [host, pluginsKey])
+
   // Toast: se desvanece solo.
   useEffect(() => {
     if (!toast) return
@@ -2095,7 +2215,7 @@ export function App(): JSX.Element {
             if (e.key === 'Enter') void createLocalVault()
           }}
         />
-        <button className="primary" disabled={creating} onClick={() => void createLocalVault()}>
+        <button className="primary" style={{ width: 320 }} disabled={creating} onClick={() => void createLocalVault()}>
           {creating ? (
             <>
               <RefreshCw size={16} className="spin" />
@@ -2171,10 +2291,10 @@ export function App(): JSX.Element {
       </button>
       <button
         className="icon-btn"
-        title={allExpanded ? t('Colapsar todo') : t('Expandir todo')}
+        title={anyFolderOpen ? t('Colapsar todo') : t('Expandir todo')}
         onClick={toggleCollapseAll}
       >
-        {allExpanded ? <FoldVertical size={14} /> : <UnfoldVertical size={14} />}
+        {anyFolderOpen ? <FoldVertical size={14} /> : <UnfoldVertical size={14} />}
       </button>
     </>
   )
@@ -2268,11 +2388,15 @@ export function App(): JSX.Element {
 
       <div className="body">
         <ActivityBar
+          view={sidebarView}
+          onView={setSidebarView}
+          inboxCount={inbox?.items.length ?? 0}
           onOpenSettings={() => setSettingsOpen(true)}
-          onShowTour={() => tour.launch()}
         />
 
         <aside className="sidebar" style={{ width: sidebarWidth }}>
+          {/* Se oculta sin desmontar: conserva carpetas abiertas, búsqueda y scroll. */}
+          <div className="sidebar-view" hidden={sidebarView !== 'notas'}>
           {searchOpen && (
             <SidebarSection
               id="buscar"
@@ -2286,7 +2410,10 @@ export function App(): JSX.Element {
               <SearchPanel
                 focusNonce={searchFocus}
                 disabled={previewOid != null}
-                onOpen={(p, at) => void openNoteAt(p, at)}
+                onOpen={(p, at, beside) => {
+                  if (beside) void openNoteBeside(activePaneIdRef.current, p)
+                  else void openNoteAt(p, at)
+                }}
                 onClose={() => setSearchOpen(false)}
                 seed={searchSeed}
               />
@@ -2294,7 +2421,7 @@ export function App(): JSX.Element {
           )}
 
           <SidebarSection id="notas" title={t('EXPLORADOR')} flex actions={notesActions}>
-            {tree.length > 0 ? (
+            {sortedTree.length > 0 ? (
               // Contenedor que llena el alto: un click en su zona vacía (fuera de
               // cualquier nodo) deselecciona, y con `selected` en null los botones
               // "+" y el menú contextual crean en la raíz (estilo VSCode).
@@ -2328,9 +2455,10 @@ export function App(): JSX.Element {
                   openPath={openPath}
                   selectedPath={selected?.path ?? null}
                   editingPath={editingPath}
-                  revealPath={revealPath}
-                  defaultExpanded={allExpanded}
-                  collapseVersion={collapseVersion}
+                  openFolders={openFolders}
+                  onToggleFolder={(path) =>
+                    setOpenFolders((open) => (open.includes(path) ? open.filter((p) => p !== path) : [...open, path]))
+                  }
                   onOpen={(p, opts) => void openNote(p, opts)}
                   onSelect={(node) => setSelected({ path: node.path, isDir: node.isDir })}
                   onContext={(node, x, y) => setMenu({ node, x, y })}
@@ -2352,7 +2480,7 @@ export function App(): JSX.Element {
           </SidebarSection>
 
           {bookmarks.length > 0 && (
-            <SidebarSection id="favoritas" title={t('FAVORITAS')}>
+            <SidebarSection id="favoritas" title={t('FAVORITAS')} startCollapsed>
               <BookmarksPanel
                 paths={bookmarks.filter((p) => allFiles.includes(p))}
                 openPath={openPath}
@@ -2363,7 +2491,25 @@ export function App(): JSX.Element {
             </SidebarSection>
           )}
 
-          <SidebarSection id="enlaces" title={t('ENLACES ENTRANTES')}>
+          <SidebarSection
+            id="vistas"
+            title={t('VISTAS')}
+            startCollapsed
+            actions={
+              <button className="icon-btn" title={t('Nueva vista en tabla')} aria-label={t('Nueva vista en tabla')} disabled={previewOid != null} onClick={addView}>
+                <Plus size={14} />
+              </button>
+            }
+          >
+            <ViewsPanel
+              views={views}
+              openPath={openPath}
+              disabled={previewOid != null}
+              onOpen={(p) => void openNote(p, { pinned: true })}
+            />
+          </SidebarSection>
+
+          <SidebarSection id="enlaces" title={t('ENLACES ENTRANTES')} startCollapsed>
             <BacklinksPanel
               path={openPath && isNotePath(openPath) ? openPath : null}
               refreshKey={backlinksKey}
@@ -2372,7 +2518,7 @@ export function App(): JSX.Element {
             />
           </SidebarSection>
 
-          <SidebarSection id="etiquetas" title={t('ETIQUETAS')}>
+          <SidebarSection id="etiquetas" title={t('ETIQUETAS')} startCollapsed>
             <TagsPanel
               refreshKey={backlinksKey}
               disabled={previewOid != null}
@@ -2396,7 +2542,7 @@ export function App(): JSX.Element {
             />
           </SidebarSection>
 
-          <SidebarSection id="timeline" title={t('LÍNEA DE TIEMPO')}>
+          <SidebarSection id="timeline" title={t('LÍNEA DE TIEMPO')} startCollapsed>
             {/* Ancla Capa 0 del paso "historial". Vive dentro de la sección para
                 que, si está colapsada, el TourOverlay pueda expandirla (busca el
                 toggle en el .sidebar-section más cercano) y re-medir. */}
@@ -2417,43 +2563,52 @@ export function App(): JSX.Element {
             </div>
           </SidebarSection>
 
-          <div className="sidebar-bottom">
-            {inbox && (
-              <SidebarSection
-                id="bandeja"
-                title={t('BANDEJA')}
-                count={{ value: inbox.items.length, label: t('{n} sin ordenar', { n: inbox.items.length }) }}
-                actions={
-                  <button
-                    className="icon-btn"
-                    title={t('Abrir la carpeta de la bandeja')}
-                    aria-label={t('Abrir la carpeta de la bandeja')}
-                    onClick={openInboxFolder}
-                  >
-                    <FolderOpen size={14} />
-                  </button>
-                }
-              >
-                <InboxPanel
-                  items={inbox.items}
-                  folder={[inbox.root, ...inbox.config.inbox.split('/')].join(inbox.root.includes('\\') ? '\\' : '/')}
-                  openPath={openPath}
-                  disabled={previewOid != null}
-                  onOpen={(p) => void openNote(p)}
-                  onOpenFolder={openInboxFolder}
-                  onDelete={(p) => deleteNode({ name: p.split('/').pop() ?? p, path: p, isDir: false })}
-                />
-              </SidebarSection>
-            )}
-            <VaultSwitcher
-              current={vault}
-              vaults={vaults}
-              onSwitch={(root) => void switchVault(root)}
-              onManage={() => void openVault()}
-              onNew={(mode) => setNewVaultOpen(mode)}
-              onRemove={(v) => setRemoveVaultTarget(v)}
-            />
           </div>
+
+          {sidebarView === 'bandeja' && (
+            <SidebarView title={t('BANDEJA')}>
+              {inbox && (
+                <>
+                  <SidebarSection
+                    id="bandeja-archivos"
+                    title={t('ARCHIVOS')}
+                    flex
+                    count={{ value: inbox.items.length, label: t('{n} sin ordenar', { n: inbox.items.length }) }}
+                  >
+                    <InboxPanel
+                      items={inbox.items}
+                      openPath={openPath}
+                      disabled={previewOid != null}
+                      onOpen={(p) => void openNote(p)}
+                      onDelete={(p) => deleteNode({ name: p.split('/').pop() ?? p, path: p, isDir: false })}
+                    />
+                  </SidebarSection>
+                  <SidebarSection id="bandeja-config" title={t('CONFIGURACIÓN')} startCollapsed>
+                    <InboxFolder
+                      state={inbox}
+                      folders={allFolders}
+                      onSave={(folder) => void saveInboxFolder(folder)}
+                      onOpenFolder={openInboxFolder}
+                      onOpenSettings={() => setSettingsOpen('inbox')}
+                    />
+                  </SidebarSection>
+                </>
+              )}
+            </SidebarView>
+          )}
+
+          {sidebarView === 'cuadernos' && (
+            <SidebarView title={t('CUADERNOS')}>
+              <VaultSwitcher
+                current={vault}
+                vaults={vaults}
+                onSwitch={(root) => void switchVault(root)}
+                onManage={() => void openVault()}
+                onNew={(mode) => setNewVaultOpen(mode)}
+                onRemove={(v) => setRemoveVaultTarget(v)}
+              />
+            </SidebarView>
+          )}
         </aside>
 
         <div
@@ -2488,6 +2643,7 @@ export function App(): JSX.Element {
               onNoteChange={onPaneNoteChange}
               onSaved={onPaneSaved}
               onBeforeRewind={snapshotPending}
+              onRemoveCopy={removeCopy}
               historyKey={graph?.head.oid ?? null}
               onRequestAi={(paneId) => requestAi(paneId)}
               registerHandle={registerPaneHandle}
@@ -2499,6 +2655,7 @@ export function App(): JSX.Element {
               onOpenTag={(t) => commandApiRef.current.openTag(t)}
               useWikilinks={!!obsidianCfg?.useWikilinks}
               inbox={inboxHost}
+              renderSpecial={renderSpecial}
               cornerAction={
                 <button
                   className={`icon-btn${agentOpen ? ' active' : ''}`}
@@ -2533,6 +2690,7 @@ export function App(): JSX.Element {
           key={vault.root}
           open={agentOpen}
           focusNonce={agentFocus}
+          seed={agentSeed}
           ready={aiReady}
           off={!!aiConfig?.ready && !aiConfig.enabled}
           onTurnOn={() => void window.geode.ai.setEnabled(true).then(setAiConfig)}
@@ -2550,7 +2708,7 @@ export function App(): JSX.Element {
 
       <footer className="statusbar">
             <div className="status-left">
-              {openPath ? (
+              {openPath && !isSpecialPath(openPath) ? (
                 <>
                   <span>{stats.words === 1 ? t('{n} palabra', { n: stats.words }) : t('{n} palabras', { n: stats.words })}</span>
                   <span>{stats.chars === 1 ? t('{n} carácter', { n: stats.chars }) : t('{n} caracteres', { n: stats.chars })}</span>
@@ -2581,6 +2739,8 @@ export function App(): JSX.Element {
                   <span className="removed">−{lineStat.removed}</span>
                 </span>
               )}
+
+              <MeaningNotice onSettings={() => setSettingsOpen('general')} />
 
               <PluginStatusItems host={host} />
 
@@ -2810,8 +2970,11 @@ export function App(): JSX.Element {
       {settingsOpen && (
         <SettingsModal
           initialSection={typeof settingsOpen === 'string' ? settingsOpen : undefined}
-          onClose={() => { setSettingsOpen(false); void refreshGithub(); void refreshAiUsage(); void refreshAdvanced() }}
+          onClose={closeSettings}
+          onShowTour={() => { closeSettings(); tour.launch() }}
+          onAskAgent={(question) => { closeSettings(); commandApiRef.current.openAgent(question) }}
           onConfigChange={setAiConfig}
+          onPluginsChanged={() => setPluginsKey((k) => k + 1)}
         />
       )}
 
@@ -2947,6 +3110,13 @@ function sortTree(nodes: TreeNode[], asc: boolean): TreeNode[] {
     .map((n) => (n.children ? { ...n, children: sortTree(n.children, asc) } : n))
 }
 
+/** El árbol sin una carpeta (ni lo que tiene adentro). No muta el original. */
+function withoutFolder(nodes: TreeNode[], path: string): TreeNode[] {
+  return nodes
+    .filter((n) => !(n.isDir && n.path === path))
+    .map((n) => (n.children && path.startsWith(`${n.path}/`) ? { ...n, children: withoutFolder(n.children, path) } : n))
+}
+
 /** Carpeta padre de una ruta relativa ('' si está en la raíz). */
 function parentDir(path: string): string {
   const i = path.lastIndexOf('/')
@@ -2957,11 +3127,6 @@ function parentDir(path: string): string {
 function formatUsd(amount: number): string {
   if (amount === 0) return '$0'
   return amount < 1 ? `$${amount.toFixed(4)}` : `$${amount.toFixed(2)}`
-}
-
-/** Nombre de una tab: notas sin `.md`, imágenes con su extensión. */
-function tabName(path: string): string {
-  return displayName(path)
 }
 
 /** Todas las rutas de nota (hojas) de un árbol. */

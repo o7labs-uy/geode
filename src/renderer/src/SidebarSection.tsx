@@ -89,3 +89,21 @@ export function SidebarSection({
     </section>
   )
 }
+
+export interface SidebarViewProps {
+  /** Etiqueta de la cabecera, en mayúsculas. */
+  title: string
+  children: ReactNode
+}
+
+/** Vista que ocupa toda la barra lateral (se elige en el riel): misma cabecera, sin colapso. */
+export function SidebarView({ title, children }: SidebarViewProps): JSX.Element {
+  return (
+    <section className="sidebar-view">
+      <div className="sidebar-section-header">
+        <h2 className="sidebar-view-title">{title}</h2>
+      </div>
+      <div className="sidebar-view-body">{children}</div>
+    </section>
+  )
+}

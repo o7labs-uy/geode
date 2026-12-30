@@ -182,6 +182,10 @@ export function buildAsyncContext(
     },
     runCommand: (id) => call('runCommand', id) as Promise<void>,
     notify: (message) => call('notify', message) as Promise<void>,
+    storage: {
+      get: () => call('storage.get'),
+      set: (value) => call('storage.set', value) as Promise<void>
+    },
     commands: {
       register: (cmd) => {
         localCommands.set(cmd.id, cmd)

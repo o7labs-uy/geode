@@ -1,0 +1,10 @@
+{
+  "id": "calendario",
+  "name": "Calendario",
+  "version": "1.0.0",
+  "description": "Abrí la nota de cada día desde un mes.",
+  "author": "Geode",
+  "main": "main.js",
+  "apiVersion": 3,
+  "permissions": ["notes:read", "notes:create"]
+}

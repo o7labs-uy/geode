@@ -15,6 +15,7 @@
  */
 
 import { schemeOrigin } from '@shared/attachments'
+import { getLocale } from '@shared/i18n'
 
 /** URL del documento del sandbox (servido por el main). */
 const SANDBOX_URL = `${schemeOrigin('geode-plugin')}/sandbox.html`
@@ -81,7 +82,7 @@ export function createPluginIframe(
     win.postMessage({ type: 'boot', runtime: runtimeSource }, '*')
     // El tema efectivo (claro/oscuro) al arrancar el plugin.
     const theme = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'
-    win.postMessage({ type: 'init', pluginId, source, theme }, '*', [port])
+    win.postMessage({ type: 'init', pluginId, source, theme, locale: getLocale() }, '*', [port])
   }
   iframe.addEventListener('load', onLoad)
 

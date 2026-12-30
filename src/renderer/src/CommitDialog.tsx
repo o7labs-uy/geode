@@ -3,6 +3,7 @@ import type { JSX } from 'react'
 import { RefreshCw, AlertTriangle } from 'lucide-react'
 import { changedSummary } from './time/labels'
 import { friendlyAiError } from './ai/friendlyError'
+import { useEscape } from './useEscape'
 import { t } from '@shared/i18n'
 
 interface CommitDialogProps {
@@ -21,6 +22,7 @@ interface CommitDialogProps {
  * notas (ambos editables). Guardar es liviano: nada bloquea guardar sin nombre.
  */
 export function CommitDialog({ changes, aiReady, onConfirm, onClose }: CommitDialogProps): JSX.Element {
+  useEscape(onClose)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [generating, setGenerating] = useState(false)

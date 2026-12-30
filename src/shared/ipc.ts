@@ -9,6 +9,8 @@
 import type { SearchMatch } from './search'
 import type { ShortcutId, ShortcutMap } from './shortcuts'
 import type { NoteTask } from './tasks'
+import type { NoteGraph } from './graphLayout'
+import type { NoteRow, TableView } from './views'
 
 export type { SearchMatch } from './search'
 
@@ -48,6 +50,13 @@ export const IPC = {
   vaultSaveAttachment: 'geode:vault-save-attachment',
   vaultTags: 'geode:vault-tags',
   vaultTasks: 'geode:vault-tasks',
+  vaultViewsGet: 'geode:vault-views-get',
+  vaultViewsSet: 'geode:vault-views-set',
+  vaultTable: 'geode:vault-table',
+  vaultGraph: 'geode:vault-graph',
+  vaultDraftGet: 'geode:vault-draft-get',
+  vaultDraftSet: 'geode:vault-draft-set',
+  vaultDraftDiscard: 'geode:vault-draft-discard',
   spellLanguages: 'geode:spell-languages',
   spellCheck: 'geode:spell-check',
   spellSuggest: 'geode:spell-suggest',
@@ -83,6 +92,7 @@ export const IPC = {
   gitNoteHistory: 'geode:git-note-history',
   gitReadNoteAt: 'geode:git-read-note-at',
   gitNoteVersions: 'geode:git-note-versions',
+  gitCloudOrigin: 'geode:git-cloud-origin',
   gitTreeAt: 'geode:git-tree-at',
   gitRestoreTree: 'geode:git-restore-tree',
   gitChangedFiles: 'geode:git-changed-files',
@@ -137,9 +147,16 @@ export const IPC = {
   updateCheck: 'geode:update-check',
   updateInstall: 'geode:update-install',
   updateChanged: 'geode:update-changed',
+  meaningGet: 'geode:meaning-get',
+  meaningSet: 'geode:meaning-set',
+  meaningSearch: 'geode:meaning-search',
+  meaningChanged: 'geode:meaning-changed',
   advancedGet: 'geode:advanced-get',
   advancedSet: 'geode:advanced-set',
   pluginsList: 'geode:plugins-list',
+  pluginsCatalog: 'geode:plugins-catalog',
+  pluginsInstall: 'geode:plugins-install',
+  pluginsUninstall: 'geode:plugins-uninstall',
   pluginsGetEnabled: 'geode:plugins-get-enabled',
   pluginsOpenDir: 'geode:plugins-open-dir',
   pluginsSetEnabled: 'geode:plugins-set-enabled',
@@ -226,6 +243,21 @@ export interface Backlink {
   context: string
 }
 
+/** Otra versión de una nota, para probar sin tocarla. */
+export interface NoteDraft {
+  /** La nota como estaba al empezar el borrador. */
+  base: string
+  text: string
+}
+
+/** De dónde salió una copia "(versión de la nube)". Null lo que el historial no dice. */
+export interface CloudOrigin {
+  /** La nota antes de que se editara en los dos lados. */
+  base: string | null
+  mine: number | null
+  theirs: number | null
+}
+
 export interface VaultApi {
   /** Abre un diálogo de carpeta. Devuelve null si el usuario cancela. */
   open(): Promise<VaultInfo | null>
@@ -297,6 +329,19 @@ export interface VaultApi {
   createNoteAt(path: string, content: string): Promise<TreeNode>
   /** Búsqueda de texto completo en las notas (sin tildes ni mayúsculas). */
   search(query: string): Promise<SearchResult[]>
+  /** Vistas en tabla guardadas en el cuaderno (ver `parseViews`). */
+  getViews(): Promise<unknown>
+  setViews(views: TableView[]): Promise<void>
+  /** Notas de una carpeta ('' = todas) que cumplen una búsqueda, con sus propiedades. */
+  table(folder: string, query: string): Promise<NoteRow[]>
+  /** Todas las notas y qué par está enlazado. */
+  graph(): Promise<NoteGraph>
+  /** Borrador de una nota, o null si no tiene. */
+  getDraft(path: string): Promise<NoteDraft | null>
+  /** Guarda el borrador; null lo quita sin dejar rastro. */
+  setDraft(path: string, draft: NoteDraft | null): Promise<void>
+  /** Descarta el borrador, que queda en el historial de la nota. */
+  discardDraft(path: string): Promise<boolean>
   /** Notas que enlazan (con `[[...]]`) a la nota o archivo indicado. */
   backlinks(path: string): Promise<Backlink[]>
   /**
@@ -454,6 +499,7 @@ export interface GitApi {
   noteHistory(path: string): Promise<NoteVersion[]>
   /** Igual, pero sólo de la línea actual y con el texto de cada versión (para volver atrás). */
   noteVersions(path: string): Promise<NoteVersionText[]>
+  cloudOrigin(note: string, copy: string): Promise<CloudOrigin>
   /** Contenido de una nota tal como estaba en un commit dado. */
   /** Contenido de la nota en ese commit, o null si todavía no existía. */
   readNoteAt(oid: string, path: string): Promise<string | null>
@@ -989,12 +1035,11 @@ export interface AdvancedApi {
  * v2 (aditiva sobre v1): bloques de código (`markdown.registerCodeBlock`),
  * `vault.exists/createNote`, `openNote` y `ui.pick`. Los plugins v1 siguen andando.
  */
-export const HOST_API_VERSION = 2
+export const HOST_API_VERSION = 3
 
 /**
- * Manifiesto de un plugin externo (`plugin.json` en su carpeta). El campo
- * `permissions` está RESERVADO para el sandbox (Fase B): hoy es solo informativo,
- * pero se declara desde ya para no romper el formato al hacerlo cumplir.
+ * Manifiesto de un plugin externo (`plugin.json` en su carpeta). Lo que
+ * declara `permissions` se hace cumplir desde la API 3 (ver `pluginPermissions.ts`).
  */
 export interface PluginManifest {
   id: string
@@ -1008,7 +1053,7 @@ export interface PluginManifest {
   minAppVersion?: string
   /** Versión de la API de plugins que el plugin espera; ausente ⇒ v1. */
   apiVersion?: number
-  /** Permisos declarados. Reservado para el sandbox; hoy informativo. */
+  /** Permisos que usa. */
   permissions?: string[]
 }
 
@@ -1023,7 +1068,20 @@ export interface InstalledPlugin {
   error?: string
 }
 
+/** Un plugin que viene con Geode para instalar con un clic. */
+export interface CatalogPlugin {
+  manifest: PluginManifest
+  /** Está instalado con una versión anterior. */
+  update: boolean
+}
+
 export interface PluginsApi {
+  /** Plugins para sumar. Vienen dentro de la app: no se baja nada. */
+  catalog(): Promise<CatalogPlugin[]>
+  /** Copia uno del catálogo a la carpeta de plugins y lo activa. */
+  install(id: string): Promise<void>
+  /** Quita uno del catálogo (se puede volver a instalar). */
+  uninstall(id: string): Promise<void>
   /** Plugins externos encontrados en la carpeta de plugins. */
   list(): Promise<InstalledPlugin[]>
   /**
@@ -1068,6 +1126,37 @@ export interface UpdatesApi {
   onChange(cb: (state: UpdateState) => void): () => void
 }
 
+/** Búsqueda por tema: corre entera en esta computadora. */
+export interface MeaningState {
+  enabled: boolean
+  paused: boolean
+  /** `downloading`: `done`/`total` en bytes. `reading`: en notas. */
+  phase: 'idle' | 'downloading' | 'reading' | 'ready' | 'error'
+  done: number
+  total: number
+  error: string | null
+  /** Carpetas del cuaderno abierto que no se leen. */
+  skip: string[]
+}
+
+/** Una nota que habla de lo buscado, con el fragmento que mejor responde. */
+export interface MeaningHit {
+  path: string
+  /** Renglón (0-based) donde empieza el fragmento, y su largo. */
+  line: number
+  length: number
+  text: string
+  score: number
+}
+
+export interface MeaningApi {
+  get(): Promise<MeaningState>
+  set(change: Partial<Pick<MeaningState, 'enabled' | 'paused' | 'skip'>>): Promise<MeaningState>
+  /** Vacío si está apagada o todavía no hay nada leído. */
+  search(query: string): Promise<MeaningHit[]>
+  onChange(cb: (state: MeaningState) => void): () => void
+}
+
 // ── Superficie completa expuesta en window.geode ───────────────────────────
 
 export interface GeodeApi {
@@ -1093,4 +1182,5 @@ export interface GeodeApi {
   shortcuts: ShortcutsApi
   spell: SpellApi
   updates: UpdatesApi
+  meaning: MeaningApi
 }

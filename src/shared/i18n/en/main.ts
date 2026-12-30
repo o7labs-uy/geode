@@ -151,13 +151,24 @@ export const main: Record<string, string> = {
   'La IA no pudo leer el archivo. Revisá el modelo y el saldo en Ajustes → IA y probá de nuevo.':
     'The AI couldn’t read the file. Check the model and your balance in Settings → AI and try again.',
 
+  // ── Menú del icono junto al reloj ──────────────────────────────────────────
+  'Abrir Geode': 'Open Geode',
+  'Nota rápida': 'Quick note',
+  'Mostrar la barra': 'Show the bar',
+  Salir: 'Quit',
+
   // ── Bandeja: lista, propuesta y ajustes ────────────────────────────────────
   BANDEJA: 'INBOX',
+  CUADERNOS: 'NOTEBOOKS',
   Bandeja: 'Inbox',
   '{n} sin ordenar': '{n} to sort',
-  'Dejá archivos Markdown (.md) en esta carpeta y aparecen acá:': 'Put Markdown files (.md) in this folder and they show up here:',
+  'CONFIGURACIÓN': 'SETTINGS',
+  ARCHIVOS: 'FILES',
+  Carpeta: 'Folder',
+  'Proyectos y más ajustes': 'Projects and more settings',
+  'Nada por ordenar. Los archivos Markdown (.md) que dejes en la carpeta de la bandeja aparecen acá.':
+    'Nothing to sort. Markdown files (.md) you put in the inbox folder show up here.',
   'Abrir la carpeta': 'Open the folder',
-  'Abrir la carpeta de la bandeja': 'Open the inbox folder',
   'No se pudo abrir la carpeta de la bandeja': 'Could not open the inbox folder',
   'Bandeja, llegó hoy a las {time}': 'Inbox, arrived today at {time}',
   'Bandeja, llegó el {date} a las {time}': 'Inbox, arrived on {date} at {time}',
