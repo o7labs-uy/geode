@@ -194,9 +194,24 @@ pub fn relative(root: &Path, abs: &Path) -> String {
     rel.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/")
 }
 
+/// ¿Son el mismo archivo? Incluye rutas que solo difieren en mayúsculas, si el disco no las distingue.
 pub fn same_path(a: &Path, b: &Path) -> bool {
     let (a, b) = (normalize(a), normalize(b));
-    a == b || (cfg!(windows) && a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase())
+    a == b || (a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase() && ignores_case(&a, &b))
+}
+
+#[cfg(windows)]
+fn ignores_case(_: &Path, _: &Path) -> bool {
+    true
+}
+
+/// macOS no suele distinguir mayúsculas, pero depende del disco: se compara el archivo real,
+/// así «nota.md» nunca pisa a otra «Nota.md».
+#[cfg(unix)]
+fn ignores_case(a: &Path, b: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let id = |p: &Path| fs::symlink_metadata(p).ok().map(|m| (m.dev(), m.ino()));
+    id(a).is_some_and(|x| id(b) == Some(x))
 }
 
 // ── Nombres ─────────────────────────────────────────────────────────────────
@@ -259,6 +274,17 @@ mod tests {
         for bad in ["../vault2/x", "x/../../y", "/etc/x", if cfg!(windows) { "C:/windows/x" } else { "/windows/x" }] {
             assert!(inside(&root, bad).is_none(), "{bad}");
         }
+    }
+
+    #[test]
+    fn case_only_twins_are_the_same_file_only_if_the_disk_says_so() {
+        let dir = tempfile::tempdir().unwrap();
+        let (a, b) = (dir.path().join("nota.md"), dir.path().join("Nota.md"));
+        fs::write(&a, "a").unwrap();
+        let one_file = b.exists();
+        assert_eq!(same_path(&a, &b), one_file);
+        fs::write(&b, "b").unwrap();
+        assert_eq!(same_path(&a, &b), one_file);
     }
 
     #[test]
