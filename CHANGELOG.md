@@ -6,6 +6,11 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+### Agregado
+- **Conversaciones con el agente que no se pierden**: cada una queda guardada en el cuaderno (`.geode/sesiones`). Al abrir Geode sigue la última; con «+» empezás otra y con el reloj volvés a cualquiera anterior. Eliminar se puede deshacer.
+- **El agente recuerda**: puede buscar y releer las conversaciones anteriores de ese cuaderno.
+- **Elegir si las conversaciones van a GitHub**: en Ajustes → Respaldo en la nube, por cuaderno y por computadora. Apagado de fábrica. Van en una rama aparte (`geode-sesiones`), sin mezclarse con las versiones de las notas.
+
 ### Cambiado
 - El botón del **agente** pasa arriba a la derecha, junto al de dividir el panel: abre su panel de ese lado. La barra de iconos de la izquierda queda solo para lo que cambia a la izquierda.
 - Los botones de la barra de pestañas quedan siempre a la vista, aunque haya más pestañas de las que entran.

@@ -6,6 +6,7 @@ use crate::ai::{Stop, Turn};
 use crate::git::Author;
 use crate::i18n::is_en;
 use crate::mcp::{Memory, tools};
+use crate::sessions;
 use anyhow::{Result, bail};
 use chrono::Datelike;
 use serde_json::{Value, json};
@@ -44,32 +45,34 @@ pub fn parse_calls(reply: &str) -> Calls {
     Calls::Invalid
 }
 
-fn system(active: Option<&str>) -> String {
+fn system(root: &Path, active: Option<&str>, session: &str) -> String {
     let now = chrono::Local::now();
     let day = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"][now.weekday().num_days_from_monday() as usize];
     let shown: Vec<Value> =
-        tools().iter().map(|t| json!({"name": t["name"], "description": t["description"], "inputSchema": t["inputSchema"]})).collect();
+        tools().iter().chain(&sessions::tools()).map(|t| json!({"name": t["name"], "description": t["description"], "inputSchema": t["inputSchema"]})).collect();
     let language = if is_en() { "Always answer the user in English, and write summaries in English." } else { "Respondé en español." };
     include_str!("prompts/agent.txt")
         .replace("{date}", &format!("{day} {}", now.format("%Y-%m-%d")))
         .replace("{language}", language)
         .replace("{tools}", &Value::from(shown).to_string())
+        .replace("{sessions}", &sessions::recent(root, session))
         .replace("{active}", &active.map_or("ninguna".into(), |a| Value::from(a).to_string()))
 }
 
 /// Corre un pedido hasta la respuesta final ("" si se agotaron las vueltas). Se detiene
-/// entre herramientas, nunca a mitad de una escritura.
+/// entre herramientas, nunca a mitad de una escritura. `session`: la conversación actual.
 pub fn run(
     root: &Path,
     mut talk: Vec<Turn>,
     active: Option<&str>,
+    session: &str,
     converse: impl Fn(&str, &[Turn]) -> Result<String>,
     on_step: impl Fn(Value),
     stop: &Stop,
 ) -> Result<String> {
     let mut memory = Memory::open(root)?;
     memory.author = Author { name: "Geode (IA)".into(), email: "ia@geode.local".into() };
-    let system = system(active);
+    let system = system(root, active, session);
     let halt = || if stop.is_cancelled() { bail!("cancelado") } else { Ok(()) };
 
     for round in 1..=MAX_ROUNDS {
@@ -90,9 +93,11 @@ pub fn run(
         let mut results = vec![];
         for (tool, args) in calls {
             halt()?;
-            let out = memory.run(&tool, &args);
+            let out = sessions::run(root, session, &tool, &args).unwrap_or_else(|| memory.run(&tool, &args));
             let write = tools().iter().any(|t| t["name"] == tool.as_str() && t["annotations"]["readOnlyHint"] == false);
-            let target = ["query", "to", "path", "folder"].iter().find_map(|k| args[*k].as_str()).unwrap_or_default();
+            let target = ["query", "to", "path", "folder"].iter().find_map(|k| args[*k].as_str()).unwrap_or_default().to_string();
+            let past = args["id"].as_str().filter(|_| tool == "read_session").and_then(|id| sessions::read(root, id).ok());
+            let target = past.map_or(target, |s| s.title);
             on_step(json!({"tool": tool, "target": target.chars().take(200).collect::<String>(), "write": write, "ok": out.is_ok()}));
             let state = if out.is_ok() { "ok" } else { "ERROR" };
             let text = out.unwrap_or_else(|e| e);
@@ -132,20 +137,20 @@ mod tests {
         let steps = RefCell::new(vec![]);
         let ask = vec![Turn { role: "user".into(), text: "creá x".into() }];
         let converse = |system: &str, talk: &[Turn]| {
-            assert!(!system.contains("{tools}") && !system.contains("{date}"));
+            assert!(!system.contains("{tools}") && !system.contains("{date}") && !system.contains("{sessions}"));
             if talk.len() == 3 {
                 assert!(talk[2].text.contains("write_note → ok") && talk[2].text.contains("read_note → ERROR"));
             }
             Ok(replies.borrow_mut().pop().unwrap().to_string())
         };
-        let answer = run(dir.path(), ask.clone(), None, converse, |s| steps.borrow_mut().push(s), &Stop::after(60)).unwrap();
+        let answer = run(dir.path(), ask.clone(), None, "", converse, |s| steps.borrow_mut().push(s), &Stop::after(60)).unwrap();
         assert_eq!((answer.as_str(), steps.borrow().len()), ("Hecho.", 2));
         assert_eq!(std::fs::read_to_string(dir.path().join("x.md")).unwrap(), "hola");
         // Un modelo que nunca termina se corta solo; detenerlo es un error, no una respuesta.
         let forever = |_: &str, _: &[Turn]| Ok(r#"<herramientas>{"tool":"list_tags"}</herramientas>"#.to_string());
-        assert_eq!(run(dir.path(), ask.clone(), None, forever, |_| {}, &Stop::after(60)).unwrap(), "");
+        assert_eq!(run(dir.path(), ask.clone(), None, "", forever, |_| {}, &Stop::after(60)).unwrap(), "");
         let stop = Stop::after(60);
         stop.cancelled.store(true, std::sync::atomic::Ordering::Relaxed);
-        assert!(run(dir.path(), ask, None, forever, |_| {}, &stop).is_err());
+        assert!(run(dir.path(), ask, None, "", forever, |_| {}, &stop).is_err());
     }
 }

@@ -11,7 +11,7 @@ use crate::links::{display_name, is_note_path};
 use crate::net::{backup_error, human};
 use crate::settings::{self, Secret, secret, set_secret};
 use crate::vault::{Vault, create_local, move_to_vault};
-use crate::{agent, attachments, dictation, git, github, inbox, plugins, shortcuts, spell, updates};
+use crate::{agent, attachments, dictation, git, github, inbox, plugins, shortcuts, sessions, spell, updates};
 use anyhow::{Context, Result, anyhow, bail};
 use base64::Engine as _;
 use serde_json::{Value, json};
@@ -691,7 +691,13 @@ fn ai_call(name: &str, mut a: Args) -> Result<Value> {
                 Err(e) => json!({"ok": false, "message": provider.error(e, None).to_string()}),
             });
         }
-        "ai-agent-ask" => return ask_agent(a.raw(0), a.opt(1)),
+        "ai-agent-ask" => return ask_agent(a.raw(0), a.opt(1), a.str(2)?),
+        "ai-sessions-list" => return ok(core::current().map(|r| sessions::list(&r)).unwrap_or_default()),
+        "ai-session-read" => return ok(sessions::read(&core::root()?, a.str(0)?)?),
+        "ai-session-delete" => return ok(change_session(sessions::delete, a.str(0)?)?),
+        "ai-session-restore" => return ok(change_session(sessions::restore, a.str(0)?)?),
+        "ai-sessions-cloud-get" => return ok(core::current().map(|r| sessions::cloud(&r))),
+        "ai-sessions-cloud-set" => return ok(share_sessions(a.yes(0))?),
         "ai-agent-cancel" => {
             if let Some(stop) = &*lock(&state().agent) {
                 stop.cancelled.store(true, std::sync::atomic::Ordering::Relaxed);
@@ -713,7 +719,27 @@ fn agent_turns(raw: Value) -> Result<Vec<Turn>> {
     }
     Ok(turns[turns.len().saturating_sub(11)..].to_vec())
 }
-fn ask_agent(turns: Value, active: Option<&str>) -> Result<Value> {
+fn change_session(change: fn(&Path, &str) -> Result<()>, id: &str) -> Result<()> {
+    let root = core::root()?;
+    change(&root, id)?;
+    if sessions::cloud(&root) {
+        core::push_later(root);
+    }
+    Ok(())
+}
+/// Si las conversaciones de este cuaderno van a GitHub. Al activarlo se suben ya, para que
+/// un problema se vea en el momento.
+fn share_sessions(on: bool) -> Result<()> {
+    let root = core::root()?;
+    sessions::set_cloud(&root, on)?;
+    // Sin notas en la nube todavía, van con el primer respaldo.
+    let started = !settings::pushed(&core::key(&root)).is_empty();
+    if let (true, true, Some(remote), Some(token)) = (on, started, git::get_remote(&root), secret(Secret::Github)) {
+        sessions::sync(&root, &github::normalize_remote(&remote), &token).map_err(backup_error)?;
+    }
+    Ok(())
+}
+fn ask_agent(turns: Value, active: Option<&str>, session: &str) -> Result<Value> {
     let stop = Stop::after(60 * 60);
     {
         let mut slot = lock(&state().agent);
@@ -734,7 +760,28 @@ fn ask_agent(turns: Value, active: Option<&str>) -> Result<Value> {
     let converse = |system: &str, talk: &[Turn]| {
         provider.converse(system, talk, &Stop { cancelled: stop.cancelled.clone(), ..Stop::after(300) })
     };
-    match agent::run(&root, turns, active, converse, |step| emit("geode:ai-agent-step", step), &stop) {
+    let question = turns.last().map(|m| m.text.clone()).unwrap_or_default();
+    sessions::begin(&root, session, &question)?;
+    let steps = std::cell::RefCell::new(vec![]);
+    let on_step = |step: Value| {
+        steps.borrow_mut().push(step.clone());
+        emit("geode:ai-agent-step", step);
+    };
+    let out = agent::run(&root, turns, active, session, converse, on_step, &stop);
+    let done = sessions::Exchange {
+        question,
+        steps: steps.take(),
+        answer: out.as_ref().ok().filter(|a| !a.is_empty()).cloned(),
+        failed: !stop.is_cancelled() && out.as_ref().map_or(true, String::is_empty),
+    };
+    // La respuesta ya está: que falle guardarla no la descarta.
+    if let Err(e) = sessions::finish(&root, session, done) {
+        eprintln!("[agente] no se pudo guardar la conversación: {e}");
+    }
+    if sessions::cloud(&root) {
+        core::push_later(root.clone());
+    }
+    match out {
         Ok(answer) if answer.is_empty() => ok(t("No llegué a una respuesta. Probá con un pedido más concreto.")),
         Ok(answer) => ok(answer),
         Err(_) if stop.is_cancelled() => Ok(Value::Null),
