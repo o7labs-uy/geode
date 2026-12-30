@@ -11,6 +11,8 @@ export interface AgentPanelProps {
   open: boolean
   /** Cambia para re-enfocar el campo (al reabrir con el atajo). */
   focusNonce: number
+  /** Pregunta para dejar escrita en el campo (viene de Ajustes → Ayuda). */
+  seed: string
   /** La IA está activada y configurada. */
   ready: boolean
   /** Hay motor elegido, pero la IA está apagada. */
@@ -101,6 +103,12 @@ export function AgentPanel(props: AgentPanelProps): JSX.Element {
   useEffect(() => {
     if (open) inputRef.current?.focus()
   }, [open, focusNonce])
+
+  useEffect(() => {
+    if (!props.seed) return
+    setSessions(null) // con el historial a la vista, el campo no se ve
+    setInput(props.seed)
+  }, [props.seed, focusNonce])
 
   useEffect(() => localStorage.setItem('geode.agentWidth', String(width)), [width])
 
@@ -209,7 +217,8 @@ export function AgentPanel(props: AgentPanelProps): JSX.Element {
   const examples = [
     t('¿Qué tengo pendiente esta semana?'),
     t('Resumime esta nota en tres puntos'),
-    t('Juntá mis notas sobre un tema en una nueva')
+    t('Juntá mis notas sobre un tema en una nueva'),
+    t('¿Cómo recupero algo que borré?')
   ]
 
   return (
@@ -309,7 +318,7 @@ export function AgentPanel(props: AgentPanelProps): JSX.Element {
           <div className="agent-log" aria-live="polite">
             {log.length === 0 && (
               <div className="agent-empty">
-                <p>{t('Preguntá por algo que escribiste o pedí un cambio en tus notas.')}</p>
+                <p>{t('Preguntá por algo que escribiste, pedí un cambio en tus notas o preguntá cómo usar Geode.')}</p>
                 <p>{t('Cada cambio queda en la línea de tiempo: siempre podés volver atrás.')}</p>
                 {examples.map((ex) => (
                   <button key={ex} disabled={disabled} onClick={() => { setInput(ex); inputRef.current?.focus() }}>

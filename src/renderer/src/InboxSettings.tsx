@@ -6,7 +6,7 @@ import { t } from '@shared/i18n'
 import { friendlyAiError } from './ai/friendlyError'
 
 /** Campo de carpeta: se escribe (o se elige de las que hay) y se confirma con el botón o Enter. */
-function FolderField({ id, label, value, folders, onSave }: {
+export function FolderField({ id, label, value, folders, onSave }: {
   id: string
   label: string
   value: string
@@ -145,12 +145,12 @@ export function InboxSettings(): JSX.Element {
       <p className="hint">{t('Lo dudoso espera en la bandeja.')}</p>
       {config.auto && (
         <>
-          <div className="theme-choices inbox-choices" role="radiogroup" aria-label={t('Tratar como')}>
+          <div className="segmented inbox-choices" role="radiogroup" aria-label={t('Tratar como')}>
             {([
               ['file', t('Archivo'), FileText],
               ['transcript', t('Transcripción'), NotebookPen]
             ] as const).map(([mode, label, Icon]) => (
-              <button key={mode} role="radio" aria-checked={config.mode === mode} className={config.mode === mode ? 'active' : ''} onClick={() => void save({ mode })}>
+              <button key={mode} role="radio" aria-checked={config.mode === mode} onClick={() => void save({ mode })}>
                 <Icon size={14} /> {label}
               </button>
             ))}

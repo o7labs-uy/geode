@@ -1,8 +1,9 @@
 import type { JSX } from 'react'
-import { FolderOpen, Trash2 } from 'lucide-react'
-import type { InboxItem } from '@shared/ipc'
+import { FolderOpen, Settings, Trash2 } from 'lucide-react'
+import type { InboxItem, InboxState } from '@shared/ipc'
 import { displayName } from '@shared/links'
 import { intlLocale, t } from '@shared/i18n'
+import { FolderField } from './InboxSettings'
 
 /** Hora de llegada si es de hoy; si no, el día. */
 function when(ms: number): string {
@@ -12,27 +13,47 @@ function when(ms: number): string {
     : d.toLocaleDateString(intlLocale(), { day: 'numeric', month: 'numeric' })
 }
 
+export interface InboxFolderProps {
+  state: InboxState
+  /** Carpetas del cuaderno, para sugerirlas. */
+  folders: string[]
+  onSave: (folder: string) => void
+  onOpenFolder: () => void
+  /** Ajustes → Bandeja: proyectos, transcripciones y modo automático. */
+  onOpenSettings: () => void
+}
+
+/** Configuración de la bandeja a mano: qué carpeta es, abrirla y el resto de los ajustes. */
+export function InboxFolder({ state, folders, onSave, onOpenFolder, onOpenSettings }: InboxFolderProps): JSX.Element {
+  const { root, config } = state
+  // Ruta completa: es donde hay que dejar los archivos.
+  const full = [root, ...config.inbox.split('/')].join(root.includes('\\') ? '\\' : '/')
+  return (
+    <div className="inbox-config">
+      <FolderField id="inbox-view-folder" label={t('Carpeta')} value={config.inbox} folders={folders} onSave={onSave} />
+      <p className="inbox-folder">{full}</p>
+      <button onClick={onOpenFolder}><FolderOpen size={14} /> {t('Abrir la carpeta')}</button>
+      <button onClick={onOpenSettings}><Settings size={14} /> {t('Proyectos y más ajustes')}</button>
+    </div>
+  )
+}
+
 export interface InboxPanelProps {
   items: InboxItem[]
-  /** Ruta completa de la carpeta de la bandeja: es donde hay que dejar los archivos. */
-  folder: string
   openPath: string | null
   /** Durante el viaje en el tiempo no se ordena nada. */
   disabled: boolean
   onOpen: (path: string) => void
-  onOpenFolder: () => void
   /** Pide eliminarlo (la app confirma antes). */
   onDelete: (path: string) => void
 }
 
 /** Lo que otros programas dejaron en la carpeta de la bandeja y todavía no se ordenó. */
-export function InboxPanel({ items, folder, openPath, disabled, onOpen, onOpenFolder, onDelete }: InboxPanelProps): JSX.Element {
+export function InboxPanel({ items, openPath, disabled, onOpen, onDelete }: InboxPanelProps): JSX.Element {
   if (items.length === 0) {
     return (
       <div className="tree-empty">
-        <p>{t('Dejá archivos Markdown (.md) en esta carpeta y aparecen acá:')}</p>
-        <p className="inbox-folder">{folder}</p>
-        <button onClick={onOpenFolder}><FolderOpen size={14} /> {t('Abrir la carpeta')}</button>
+        <p>{t('Nada por ordenar. Los archivos Markdown (.md) que dejes en la carpeta de la bandeja aparecen acá.')}</p>
       </div>
     )
   }

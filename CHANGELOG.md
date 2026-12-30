@@ -20,6 +20,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - **Elegir si las conversaciones van a GitHub**: en Ajustes → Respaldo en la nube, por cuaderno y por computadora. Apagado de fábrica. Van en una rama aparte (`geode-sesiones`), sin mezclarse con las versiones de las notas.
 
 ### Cambiado
+- **Bandeja** y **Cuadernos** pasan a la barra de iconos de la izquierda: Bandeja arriba, junto a Notas, y Cuadernos abajo, sobre Ajustes. Cada una ocupa toda la barra lateral, y el icono de la bandeja muestra cuántos archivos esperan. Dentro de Bandeja, la configuración de la carpeta y los archivos van en secciones separadas que se pliegan. La carpeta de la bandeja ya no se repite en el Explorador.
+- Las secciones de la barra lateral arrancan **cerradas**, salvo el Explorador y los archivos de la bandeja. Las que ya abriste o cerraste quedan como las dejaste.
+- Las **carpetas** del Explorador arrancan cerradas, y Geode recuerda las que dejaste abiertas en cada cuaderno.
+- El diálogo **Nuevo cuaderno** es más prolijo: las tres opciones van en un solo selector y ya no cambia de tamaño al pasar de una a otra. Se cierra con Escape.
+- **Diálogos y Ajustes más parejos**: los botones, campos y títulos tienen el mismo tamaño en toda la app, Cancelar mide lo mismo que la acción principal y lo que no se puede usar se ve apagado. En Ajustes, el tema y el idioma son selectores y todo lo que se prende y apaga es un interruptor. «Respaldar en la nube» muestra las dos opciones como botones. Ajustes y todos los diálogos se cierran con Escape.
+- **La ayuda la da el agente**: preguntale cómo se hace algo en Geode y te explica los pasos, con tus atajos. Ajustes → Ayuda lo cuenta y tiene el tour de la ventana, que antes era el botón de ayuda.
 - Activar, desactivar o quitar un plugin se aplica en el momento, sin reiniciar.
 - El botón del **agente** pasa arriba a la derecha, junto al de dividir el panel: abre su panel de ese lado. La barra de iconos de la izquierda queda solo para lo que cambia a la izquierda.
 - Los botones de la barra de pestañas quedan siempre a la vista, aunque haya más pestañas de las que entran.

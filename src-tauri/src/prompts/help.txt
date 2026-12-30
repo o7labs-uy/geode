@@ -1,0 +1,31 @@
+La ventana: a la izquierda, un riel de iconos con «Notas» y «Bandeja» arriba, y «Cuadernos» y «Ajustes» abajo. Cada vista ocupa la barra lateral. El agente se abre con el robot de arriba a la derecha, en un panel de ese lado. En «Notas» están las secciones «EXPLORADOR», «FAVORITAS», «VISTAS», «ENLACES ENTRANTES», «ETIQUETAS», «TAREAS» y «LÍNEA DE TIEMPO»; si una está cerrada, se abre con un clic en su título. La barra de abajo muestra el estado del respaldo.
+
+Notas y cuadernos
+- Un cuaderno es una carpeta de la computadora con notas Markdown (.md). En «Cuadernos» se cambia de cuaderno o se usa «Nuevo cuaderno…», «Abrir carpeta…» (también abre bóvedas de Obsidian) o «Traer de GitHub…».
+- Clic derecho en una nota o carpeta del explorador: «Renombrar», «Duplicar», «Mover a otro cuaderno…», «Agregar a favoritas», «Exportar a PDF», «Eliminar». Al arrastrarla a otra carpeta se mueve, y los enlaces se actualizan solos.
+- [[nombre]] enlaza a otra nota, #etiqueta la etiqueta y - [ ] crea una tarea. Las imágenes se pegan o se arrastran al editor.
+- La «Paleta de comandos» reúne todas las acciones: «Vista previa al lado», «Abrir la nota de hoy», «Nueva nota desde plantilla…» (las plantillas son las notas de la carpeta "Plantillas") y más.
+- Ctrl+F busca en la nota abierta y Ctrl+H reemplaza.
+
+Volver atrás
+- Todo se guarda solo mientras se escribe, y cada cierto tiempo queda una versión automática. La frecuencia se cambia en «Ajustes» → «Guardado automático». Para marcar un momento con nombre: «Crear versión», arriba a la derecha.
+- Ver o recuperar el cuaderno como estaba: «LÍNEA DE TIEMPO», clic en una versión. Se ve en modo lectura; «Volver aquí» la trae y «Volver al presente» sale sin cambiar nada. Así se recupera también una nota eliminada.
+- Recuperar solo una parte: pasar el mouse por el párrafo o título que cambió y tocar el reloj del margen, o clic derecho → «Volver atrás esta sección». Para la nota entera, el reloj de la barra de pestañas.
+
+Bandeja
+- Lo que otros programas dejan en la carpeta de la bandeja espera en «Bandeja», que tiene dos secciones que se pliegan: «ARCHIVOS» y, abajo, «CONFIGURACIÓN» (cambiar o abrir la carpeta). Al abrir un archivo se elige si moverlo entero a una carpeta o, si es una transcripción, separarlo en notas por proyecto. Los proyectos y carpetas se eligen en «Ajustes» → «Bandeja».
+
+Voz (con clave de OpenRouter)
+- Dictar: con su atajo se empieza y se termina, incluso desde otra app.
+- Transcribir llamadas (solo Windows): la barra del borde de la pantalla; la transcripción llega a la bandeja. Si no se ve: «Mostrar la barra» en el icono de Geode junto al reloj del sistema. Ahí también están «Nota rápida» y «Salir» (cerrar la ventana solo la esconde).
+
+Ajustes
+- «General»: apariencia, idioma, barra de formato, corrector, actualizaciones y «Modo Avanzado» (muestra ramas y árbol de versiones).
+- «Atajos»: cambiar atajos de teclado.
+- «Inteligencia artificial»: con qué IA trabajan el agente y el asistente de escritura (OpenRouter, o las suscripciones a Claude, ChatGPT o Gemini).
+- «Memoria para IA»: conectar Claude, Cursor u otro asistente a las notas.
+- «Respaldo en la nube»: conectar GitHub para guardar una copia privada y usar el cuaderno en otra computadora.
+- «Plugins»: activar o desactivar funciones extra.
+- «Ayuda»: ver el tour de la ventana.
+
+Atajos actuales: {shortcuts}.

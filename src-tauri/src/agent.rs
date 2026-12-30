@@ -4,13 +4,15 @@
 
 use crate::ai::{Stop, Turn};
 use crate::git::Author;
-use crate::i18n::is_en;
+use crate::i18n::{is_en, t};
 use crate::mcp::{Memory, tools};
 use crate::sessions;
+use crate::shortcuts::{self, SHORTCUTS};
 use anyhow::{Result, bail};
 use chrono::Datelike;
 use serde_json::{Value, json};
 use std::path::Path;
+use std::sync::LazyLock;
 
 const OPEN: &str = "<herramientas>";
 const CLOSE: &str = "</herramientas>";
@@ -45,6 +47,15 @@ pub fn parse_calls(reply: &str) -> Calls {
     Calls::Invalid
 }
 
+/// La guía de uso, con los nombres que la persona ve en pantalla (entre «») en su idioma y
+/// los atajos que tiene puestos.
+fn help() -> String {
+    static NAME: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new("«([^»]+)»").unwrap());
+    let keys: Vec<String> = SHORTCUTS.iter().map(|s| format!("{} ({})", t(s.1), shortcuts::label(&shortcuts::current(s.0)))).collect();
+    NAME.replace_all(include_str!("prompts/help.txt"), |c: &regex::Captures| format!("«{}»", t(&c[1])))
+        .replace("{shortcuts}", &keys.join(", "))
+}
+
 fn system(root: &Path, active: Option<&str>, session: &str) -> String {
     let now = chrono::Local::now();
     let day = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"][now.weekday().num_days_from_monday() as usize];
@@ -55,6 +66,7 @@ fn system(root: &Path, active: Option<&str>, session: &str) -> String {
         .replace("{date}", &format!("{day} {}", now.format("%Y-%m-%d")))
         .replace("{language}", language)
         .replace("{tools}", &Value::from(shown).to_string())
+        .replace("{help}", &help())
         .replace("{sessions}", &sessions::recent(root, session))
         .replace("{active}", &active.map_or("ninguna".into(), |a| Value::from(a).to_string()))
 }
@@ -138,6 +150,7 @@ mod tests {
         let ask = vec![Turn { role: "user".into(), text: "creá x".into() }];
         let converse = |system: &str, talk: &[Turn]| {
             assert!(!system.contains("{tools}") && !system.contains("{date}") && !system.contains("{sessions}"));
+            assert!(!system.contains("{help}") && !system.contains("{shortcuts}") && system.contains("Ctrl+") | cfg!(target_os = "macos"));
             if talk.len() == 3 {
                 assert!(talk[2].text.contains("write_note → ok") && talk[2].text.contains("read_note → ERROR"));
             }

@@ -61,7 +61,6 @@ export const views: Record<string, string> = {
   'Expandir sección {title}': 'Expand section {title}',
   'Colapsar sección {title}': 'Collapse section {title}',
   'Barra de actividad': 'Activity bar',
-  'Ver el recorrido guiado': 'Show the guided tour',
   Ajustes: 'Settings',
   Minimizar: 'Minimize',
   Restaurar: 'Restore',
@@ -112,8 +111,8 @@ export const views: Record<string, string> = {
   'Escribí este código en la página que se abrió:': 'Enter this code on the page that opened:',
   'Esperando autorización…': 'Waiting for authorization…',
   'Conectar mi cuenta': 'Connect my account',
-  'Traer uno respaldado': 'Get a backed-up one',
-  'Crear cuaderno respaldado': 'Create backed-up notebook',
+  'Traer de la nube': 'Get from cloud',
+  'Crear en la nube': 'Create in cloud',
   'Buscando tus cuadernos respaldados…': 'Looking for your backed-up notebooks…',
   'Todavía no tenés cuadernos respaldados en tu cuenta.':
     "You don't have any backed-up notebooks in your account yet.",
@@ -128,7 +127,6 @@ export const views: Record<string, string> = {
   'Crear y abrir': 'Create and open',
 
   // Selector de cuadernos
-  'Gestionar cuadernos': 'Manage notebooks',
   'Cuadernos': 'Notebooks',
   'Quitar cuaderno…': 'Remove notebook…',
   'Abrir carpeta…': 'Open folder…',

@@ -77,11 +77,12 @@ import {
 } from './paneTree'
 import { FileTree } from './FileTree'
 import { VaultSwitcher } from './VaultSwitcher'
-import { SidebarSection } from './SidebarSection'
-import { InboxPanel } from './InboxPanel'
+import { SidebarSection, SidebarView } from './SidebarSection'
+import { ancestorsOf, renameOpen, useOpenFolders } from './openFolders'
+import { InboxFolder, InboxPanel } from './InboxPanel'
 import { friendlyAiError } from './ai/friendlyError'
 import type { InboxHost } from './InboxView'
-import { ActivityBar } from './ActivityBar'
+import { ActivityBar, type SidebarViewId } from './ActivityBar'
 import { BranchSwitcher } from './BranchSwitcher'
 import { BranchDialog } from './BranchDialog'
 import { ConfirmDeleteDialog } from './ConfirmDeleteDialog'
@@ -174,8 +175,6 @@ export function App(): JSX.Element {
   const [tree, setTree] = useState<TreeNode[]>([])
   // Explorador estilo Obsidian: orden A-Z/Z-A y colapsar/expandir todo.
   const [sortAsc, setSortAsc] = useState(true)
-  const [allExpanded, setAllExpanded] = useState(true)
-  const [collapseVersion, setCollapseVersion] = useState(0)
   // Área de edición: árbol de paneles recursivo (estilo VSCode). La hoja inicial
   // se crea una sola vez para que `panes` y `activePaneId` compartan su id.
   const initialLeaf = useMemo(() => makeLeaf(), [])
@@ -234,6 +233,10 @@ export function App(): JSX.Element {
   const [selected, setSelected] = useState<{ path: string; isDir: boolean } | null>(null)
   /** Ruta a revelar en el árbol (auto-expande sus carpetas ancestro). */
   const [revealPath, setRevealPath] = useState<string | null>(null)
+  const [openFolders, setOpenFolders] = useOpenFolders(vault?.root ?? null)
+  useEffect(() => {
+    if (revealPath) setOpenFolders((open) => [...open, ...ancestorsOf(revealPath)])
+  }, [revealPath, setOpenFolders])
   /** Ancho del sidebar (px), redimensionable y persistido. */
   const [sidebarWidth, setSidebarWidth] = useState(() => {
     const saved = Number(localStorage.getItem('geode.sidebarWidth'))
@@ -275,12 +278,18 @@ export function App(): JSX.Element {
   const [rootDragOver, setRootDragOver] = useState(false)
   /** Refresco desde disco en curso: alimenta el `.spin` del icono RefreshCw. */
   const [refreshing, setRefreshing] = useState(false)
+  /** Qué muestra la barra lateral; se elige en el riel izquierdo. */
+  const [sidebarView, setSidebarView] = useState<SidebarViewId>('notas')
+  // Renombrar (también al crear) y el recorrido usan el árbol y la línea de tiempo:
+  // se ajusta en el render, así el campo de nombre ya está visible al enfocarse.
+  if (sidebarView !== 'notas' && (editingPath || tour.active)) setSidebarView('notas')
   /** Panel de búsqueda (Ctrl+Shift+F) visible; el nonce re-enfoca su input. */
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchFocus, setSearchFocus] = useState(0)
   /** Panel del agente (Ctrl+Shift+A) visible; el nonce re-enfoca su campo. */
   const [agentOpen, setAgentOpen] = useState(false)
   const [agentFocus, setAgentFocus] = useState(0)
+  const [agentSeed, setAgentSeed] = useState('')
   /** Consulta inyectada en la búsqueda (click en una #etiqueta). */
   const [searchSeed, setSearchSeed] = useState<{ text: string; nonce: number } | null>(null)
   /** Configuración de Obsidian de la bóveda abierta (estilo de enlaces, adjuntos). */
@@ -1158,6 +1167,7 @@ export function App(): JSX.Element {
     saveSession()
     sessionRootRef.current = null
     setVault(info)
+    setSidebarView('notas') // al cambiar de cuaderno se ven sus notas
     // Reset del área de edición a un único panel vacío.
     const leaf = makeLeaf()
     paneContentRef.current.clear()
@@ -1418,6 +1428,7 @@ export function App(): JSX.Element {
       }))
     )
     setSelected((s) => (s ? { ...s, path: remap(s.path) } : s))
+    setOpenFolders((open) => renameOpen(open, node.path, toRel))
     await refreshTree()
     // Sólo si cambió el NOMBRE (no el case): los enlaces resuelven sin mayúsculas.
     if (node.path.toLowerCase() !== toRel.toLowerCase()) await updateLinksAfterMove(node.path, toRel)
@@ -1457,6 +1468,7 @@ export function App(): JSX.Element {
       }))
     )
     setSelected((s) => (s ? { ...s, path: remap(s.path) } : s))
+    setOpenFolders((open) => renameOpen(open, fromPath, toRel))
     await refreshTree()
     await updateLinksAfterMove(fromPath, toRel)
   }, [refreshTree, flushAll, updateLinksAfterMove])
@@ -1876,13 +1888,18 @@ export function App(): JSX.Element {
     return { chars, words, lines }
   }, [content])
 
-  const sortedTree = useMemo(() => sortTree(tree, sortAsc), [tree, sortAsc])
+  // La bandeja tiene su propia vista en el riel: no se repite en el explorador. En el
+  // viaje en el tiempo sí se lista, porque su vista solo muestra el presente.
+  const hiddenFolder = previewOid == null ? inbox?.config.inbox : undefined
+  const sortedTree = useMemo(
+    () => sortTree(hiddenFolder ? withoutFolder(tree, hiddenFolder) : tree, sortAsc),
+    [tree, hiddenFolder, sortAsc]
+  )
 
-  /** Colapsa o expande todas las carpetas del árbol de una. */
-  const toggleCollapseAll = useCallback(() => {
-    setAllExpanded((v) => !v)
-    setCollapseVersion((n) => n + 1)
-  }, [])
+  /** ¿Se ve alguna carpeta abierta? (las de adentro de una cerrada no cuentan). */
+  const anyFolderOpen = sortedTree.some((n) => n.isDir && openFolders.includes(n.path))
+  /** Cierra todas las carpetas o, si ya están cerradas, las abre. */
+  const toggleCollapseAll = (): void => setOpenFolders(() => (anyFolderOpen ? [] : allFolders))
 
   const hasHead = !!graph?.head.oid
   // Commit actualmente en preview (para el banner). null en el presente.
@@ -1892,8 +1909,23 @@ export function App(): JSX.Element {
   const canMerge = !!graph?.branches.find((b) => b.name === graph.head.branch)?.base
   const aiReady = !!aiConfig && aiConfig.enabled && aiConfig.ready
 
+  const closeSettings = (): void => {
+    setSettingsOpen(false)
+    void refreshGithub()
+    void refreshAiUsage()
+    void refreshAdvanced()
+  }
   const openInboxFolder = (): void => {
     window.geode.inbox.openFolder().catch((e) => host.notify(friendlyAiError(e, t('No se pudo abrir la carpeta de la bandeja'))))
+  }
+  /** Cambia la carpeta de la bandeja desde su propia vista. */
+  const saveInboxFolder = async (folder: string): Promise<void> => {
+    if (!inbox) return
+    try {
+      setInbox(await window.geode.inbox.setConfig({ ...inbox.config, inbox: folder }))
+    } catch (e) {
+      host.notify(friendlyAiError(e, t('No se pudieron guardar los ajustes de la bandeja')))
+    }
   }
   const inboxHost: InboxHost | null = inbox && {
     state: inbox,
@@ -1927,10 +1959,12 @@ export function App(): JSX.Element {
     rewind: (kind: 'note' | 'section') => paneHandles.current.get(activePaneIdRef.current)?.rewind(kind),
     toggleDraft: () => paneHandles.current.get(activePaneIdRef.current)?.toggleDraft(),
     openSearch: () => {
+      setSidebarView('notas')
       setSearchOpen(true)
       setSearchFocus((n) => n + 1)
     },
-    openAgent: () => {
+    openAgent: (question = '') => {
+      setAgentSeed(question)
       setAgentOpen(true)
       setAgentFocus((n) => n + 1)
     },
@@ -1939,6 +1973,7 @@ export function App(): JSX.Element {
       else void startDictation('cursor')
     },
     openTag: (tag: string) => {
+      setSidebarView('notas')
       setSearchOpen(true)
       setSearchSeed({ text: `#${tag.replace(/^#/, '')}`, nonce: Date.now() })
     },
@@ -2037,7 +2072,7 @@ export function App(): JSX.Element {
       host.registerCommand({ id: 'core.splitDown', title: t('Dividir editor abajo'), category: t('Vista'), run: () => api().splitDown() }),
       // Re-lanzar el recorrido guiado: Capa 0 (categoría 'Ayuda'), NUNCA en el
       // bloque git avanzado. Re-verlo no resetea 'seen' (launch no persiste).
-      host.registerCommand({ id: 'core.tour', title: t('Ver el recorrido guiado'), category: t('Ayuda'), run: () => tourRef.current() })
+      host.registerCommand({ id: 'core.tour', title: t('Ver el tour'), category: t('Ayuda'), run: () => tourRef.current() })
     ]
     return () => {
       cancelled = true
@@ -2172,7 +2207,7 @@ export function App(): JSX.Element {
             if (e.key === 'Enter') void createLocalVault()
           }}
         />
-        <button className="primary" disabled={creating} onClick={() => void createLocalVault()}>
+        <button className="primary" style={{ width: 320 }} disabled={creating} onClick={() => void createLocalVault()}>
           {creating ? (
             <>
               <RefreshCw size={16} className="spin" />
@@ -2248,10 +2283,10 @@ export function App(): JSX.Element {
       </button>
       <button
         className="icon-btn"
-        title={allExpanded ? t('Colapsar todo') : t('Expandir todo')}
+        title={anyFolderOpen ? t('Colapsar todo') : t('Expandir todo')}
         onClick={toggleCollapseAll}
       >
-        {allExpanded ? <FoldVertical size={14} /> : <UnfoldVertical size={14} />}
+        {anyFolderOpen ? <FoldVertical size={14} /> : <UnfoldVertical size={14} />}
       </button>
     </>
   )
@@ -2345,11 +2380,15 @@ export function App(): JSX.Element {
 
       <div className="body">
         <ActivityBar
+          view={sidebarView}
+          onView={setSidebarView}
+          inboxCount={inbox?.items.length ?? 0}
           onOpenSettings={() => setSettingsOpen(true)}
-          onShowTour={() => tour.launch()}
         />
 
         <aside className="sidebar" style={{ width: sidebarWidth }}>
+          {/* Se oculta sin desmontar: conserva carpetas abiertas, búsqueda y scroll. */}
+          <div className="sidebar-view" hidden={sidebarView !== 'notas'}>
           {searchOpen && (
             <SidebarSection
               id="buscar"
@@ -2374,7 +2413,7 @@ export function App(): JSX.Element {
           )}
 
           <SidebarSection id="notas" title={t('EXPLORADOR')} flex actions={notesActions}>
-            {tree.length > 0 ? (
+            {sortedTree.length > 0 ? (
               // Contenedor que llena el alto: un click en su zona vacía (fuera de
               // cualquier nodo) deselecciona, y con `selected` en null los botones
               // "+" y el menú contextual crean en la raíz (estilo VSCode).
@@ -2408,9 +2447,10 @@ export function App(): JSX.Element {
                   openPath={openPath}
                   selectedPath={selected?.path ?? null}
                   editingPath={editingPath}
-                  revealPath={revealPath}
-                  defaultExpanded={allExpanded}
-                  collapseVersion={collapseVersion}
+                  openFolders={openFolders}
+                  onToggleFolder={(path) =>
+                    setOpenFolders((open) => (open.includes(path) ? open.filter((p) => p !== path) : [...open, path]))
+                  }
                   onOpen={(p, opts) => void openNote(p, opts)}
                   onSelect={(node) => setSelected({ path: node.path, isDir: node.isDir })}
                   onContext={(node, x, y) => setMenu({ node, x, y })}
@@ -2432,7 +2472,7 @@ export function App(): JSX.Element {
           </SidebarSection>
 
           {bookmarks.length > 0 && (
-            <SidebarSection id="favoritas" title={t('FAVORITAS')}>
+            <SidebarSection id="favoritas" title={t('FAVORITAS')} startCollapsed>
               <BookmarksPanel
                 paths={bookmarks.filter((p) => allFiles.includes(p))}
                 openPath={openPath}
@@ -2446,6 +2486,7 @@ export function App(): JSX.Element {
           <SidebarSection
             id="vistas"
             title={t('VISTAS')}
+            startCollapsed
             actions={
               <button className="icon-btn" title={t('Nueva vista en tabla')} aria-label={t('Nueva vista en tabla')} disabled={previewOid != null} onClick={addView}>
                 <Plus size={14} />
@@ -2460,7 +2501,7 @@ export function App(): JSX.Element {
             />
           </SidebarSection>
 
-          <SidebarSection id="enlaces" title={t('ENLACES ENTRANTES')}>
+          <SidebarSection id="enlaces" title={t('ENLACES ENTRANTES')} startCollapsed>
             <BacklinksPanel
               path={openPath && isNotePath(openPath) ? openPath : null}
               refreshKey={backlinksKey}
@@ -2469,7 +2510,7 @@ export function App(): JSX.Element {
             />
           </SidebarSection>
 
-          <SidebarSection id="etiquetas" title={t('ETIQUETAS')}>
+          <SidebarSection id="etiquetas" title={t('ETIQUETAS')} startCollapsed>
             <TagsPanel
               refreshKey={backlinksKey}
               disabled={previewOid != null}
@@ -2493,7 +2534,7 @@ export function App(): JSX.Element {
             />
           </SidebarSection>
 
-          <SidebarSection id="timeline" title={t('LÍNEA DE TIEMPO')}>
+          <SidebarSection id="timeline" title={t('LÍNEA DE TIEMPO')} startCollapsed>
             {/* Ancla Capa 0 del paso "historial". Vive dentro de la sección para
                 que, si está colapsada, el TourOverlay pueda expandirla (busca el
                 toggle en el .sidebar-section más cercano) y re-medir. */}
@@ -2514,43 +2555,52 @@ export function App(): JSX.Element {
             </div>
           </SidebarSection>
 
-          <div className="sidebar-bottom">
-            {inbox && (
-              <SidebarSection
-                id="bandeja"
-                title={t('BANDEJA')}
-                count={{ value: inbox.items.length, label: t('{n} sin ordenar', { n: inbox.items.length }) }}
-                actions={
-                  <button
-                    className="icon-btn"
-                    title={t('Abrir la carpeta de la bandeja')}
-                    aria-label={t('Abrir la carpeta de la bandeja')}
-                    onClick={openInboxFolder}
-                  >
-                    <FolderOpen size={14} />
-                  </button>
-                }
-              >
-                <InboxPanel
-                  items={inbox.items}
-                  folder={[inbox.root, ...inbox.config.inbox.split('/')].join(inbox.root.includes('\\') ? '\\' : '/')}
-                  openPath={openPath}
-                  disabled={previewOid != null}
-                  onOpen={(p) => void openNote(p)}
-                  onOpenFolder={openInboxFolder}
-                  onDelete={(p) => deleteNode({ name: p.split('/').pop() ?? p, path: p, isDir: false })}
-                />
-              </SidebarSection>
-            )}
-            <VaultSwitcher
-              current={vault}
-              vaults={vaults}
-              onSwitch={(root) => void switchVault(root)}
-              onManage={() => void openVault()}
-              onNew={(mode) => setNewVaultOpen(mode)}
-              onRemove={(v) => setRemoveVaultTarget(v)}
-            />
           </div>
+
+          {sidebarView === 'bandeja' && (
+            <SidebarView title={t('BANDEJA')}>
+              {inbox && (
+                <>
+                  <SidebarSection
+                    id="bandeja-archivos"
+                    title={t('ARCHIVOS')}
+                    flex
+                    count={{ value: inbox.items.length, label: t('{n} sin ordenar', { n: inbox.items.length }) }}
+                  >
+                    <InboxPanel
+                      items={inbox.items}
+                      openPath={openPath}
+                      disabled={previewOid != null}
+                      onOpen={(p) => void openNote(p)}
+                      onDelete={(p) => deleteNode({ name: p.split('/').pop() ?? p, path: p, isDir: false })}
+                    />
+                  </SidebarSection>
+                  <SidebarSection id="bandeja-config" title={t('CONFIGURACIÓN')} startCollapsed>
+                    <InboxFolder
+                      state={inbox}
+                      folders={allFolders}
+                      onSave={(folder) => void saveInboxFolder(folder)}
+                      onOpenFolder={openInboxFolder}
+                      onOpenSettings={() => setSettingsOpen('inbox')}
+                    />
+                  </SidebarSection>
+                </>
+              )}
+            </SidebarView>
+          )}
+
+          {sidebarView === 'cuadernos' && (
+            <SidebarView title={t('CUADERNOS')}>
+              <VaultSwitcher
+                current={vault}
+                vaults={vaults}
+                onSwitch={(root) => void switchVault(root)}
+                onManage={() => void openVault()}
+                onNew={(mode) => setNewVaultOpen(mode)}
+                onRemove={(v) => setRemoveVaultTarget(v)}
+              />
+            </SidebarView>
+          )}
         </aside>
 
         <div
@@ -2632,6 +2682,7 @@ export function App(): JSX.Element {
           key={vault.root}
           open={agentOpen}
           focusNonce={agentFocus}
+          seed={agentSeed}
           ready={aiReady}
           off={!!aiConfig?.ready && !aiConfig.enabled}
           onTurnOn={() => void window.geode.ai.setEnabled(true).then(setAiConfig)}
@@ -2911,7 +2962,9 @@ export function App(): JSX.Element {
       {settingsOpen && (
         <SettingsModal
           initialSection={typeof settingsOpen === 'string' ? settingsOpen : undefined}
-          onClose={() => { setSettingsOpen(false); void refreshGithub(); void refreshAiUsage(); void refreshAdvanced() }}
+          onClose={closeSettings}
+          onShowTour={() => { closeSettings(); tour.launch() }}
+          onAskAgent={(question) => { closeSettings(); commandApiRef.current.openAgent(question) }}
           onConfigChange={setAiConfig}
           onPluginsChanged={() => setPluginsKey((k) => k + 1)}
         />
@@ -3047,6 +3100,13 @@ function sortTree(nodes: TreeNode[], asc: boolean): TreeNode[] {
       a.isDir === b.isDir ? a.name.localeCompare(b.name) * dir : a.isDir ? -1 : 1
     )
     .map((n) => (n.children ? { ...n, children: sortTree(n.children, asc) } : n))
+}
+
+/** El árbol sin una carpeta (ni lo que tiene adentro). No muta el original. */
+function withoutFolder(nodes: TreeNode[], path: string): TreeNode[] {
+  return nodes
+    .filter((n) => !(n.isDir && n.path === path))
+    .map((n) => (n.children && path.startsWith(`${n.path}/`) ? { ...n, children: withoutFolder(n.children, path) } : n))
 }
 
 /** Carpeta padre de una ruta relativa ('' si está en la raíz). */

@@ -77,8 +77,7 @@ export function MeaningSettings(): JSX.Element | null {
     <>
       <div className="field-label">{t('Buscar por tema')}</div>
       <label className="switch-row">
-        <input type="checkbox" className="switch-input" checked={s.enabled} onChange={(e) => void window.geode.meaning.set({ enabled: e.target.checked })} />
-        <span className="switch-track" aria-hidden="true" />
+        <input type="checkbox" checked={s.enabled} onChange={(e) => void window.geode.meaning.set({ enabled: e.target.checked })} />
         <span className="switch-text">{t('Encontrar notas aunque no recuerdes las palabras')}</span>
       </label>
       <p className="hint">{t('Lee tus notas en esta computadora: nada sale de acá. La primera vez descarga 135 MB.')}</p>

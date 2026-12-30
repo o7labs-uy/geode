@@ -41,8 +41,15 @@ export const agent: Record<string, string> = {
   'La IA está apagada.': 'AI is turned off.',
   'Activar la IA': 'Turn on AI',
   'Configurar la IA': 'Set up AI',
-  'Preguntá por algo que escribiste o pedí un cambio en tus notas.':
-    'Ask about something you wrote, or request a change to your notes.',
+  'Preguntá por algo que escribiste, pedí un cambio en tus notas o preguntá cómo usar Geode.':
+    'Ask about something you wrote, request a change to your notes, or ask how to use Geode.',
+  '¿Cómo recupero algo que borré?': 'How do I get back something I deleted?',
+  '¿Cómo respaldo mis notas en la nube?': 'How do I back up my notes to the cloud?',
+  '¿Cómo funciona la bandeja?': 'How does the inbox work?',
+  'La ayuda de Geode es el agente: preguntale cómo se hace algo y te explica los pasos. Está en el icono del robot, arriba a la derecha, o con {key}.':
+    'Geode’s help is the agent: ask it how to do something and it walks you through it. It’s the robot icon at the top right, or press {key}.',
+  Tour: 'Tour',
+  'Un recorrido corto por las partes de la ventana.': 'A short tour of the parts of the window.',
   'Cada cambio queda en la línea de tiempo: siempre podés volver atrás.':
     'Every change is kept in the timeline: you can always go back.',
   'Trabajando…': 'Working…',

@@ -1,5 +1,6 @@
 :root {
   color-scheme: dark;
+  accent-color: var(--accent); /* casillas y deslizadores nativos */
   font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
   --bg: #16161a;
   --panel: #1c1c22;
@@ -33,6 +34,7 @@ body {
 
 button {
   font: inherit;
+  font-size: 13px; /* el de toda la interfaz; 16px es el del texto de las notas */
   color: var(--text);
   background: var(--panel-2);
   border: 1px solid var(--border);
@@ -68,11 +70,16 @@ button:hover {
   border-color: var(--accent);
 }
 
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 button.primary {
   background: var(--accent);
   color: #16161a;
   border: none;
-  padding: 10px 18px;
+  padding: 7px 14px;
   font-weight: 600;
 }
 
@@ -82,7 +89,7 @@ button.danger {
   background: #ff6b6b;
   color: #16161a;
   border: none;
-  padding: 10px 18px;
+  padding: 7px 14px;
   font-weight: 600;
 }
 
@@ -482,9 +489,9 @@ body.resizing-col {
 }
 
 /* ── Barra de actividad (riel vertical estilo VSCode, borde izq. de la ventana) ─
-   Aloja los accesos globales (ajustes, ayuda) anclados abajo, separada del
-   sidebar, para que no se desplacen al colapsar las secciones. La zona superior
-   queda reservada para futuros conmutadores de vista. */
+   Aloja los accesos globales (cuadernos, ajustes) anclados abajo, separada del
+   sidebar, para que no se desplacen al colapsar las secciones. En la zona
+   superior van las vistas de la barra lateral y el agente. */
 .activity-bar {
   flex: 0 0 auto;
   width: 48px;
@@ -510,6 +517,7 @@ body.resizing-col {
 }
 
 .activity-btn {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -531,65 +539,33 @@ body.resizing-col {
   cursor: default;
 }
 
-/* ── Selector de bóvedas (disclosure en flujo, ABAJO del sidebar) ────────── */
-/* Bandeja y Cuadernos: anclados juntos al fondo del sidebar SIEMPRE, aunque las
-   demás secciones estén colapsadas y no llenen el alto. */
-.sidebar-bottom {
-  flex: 0 0 auto;
-  margin-top: auto;
-}
-
-/* column-reverse: el trigger queda pegado al borde inferior y, al abrir, el
-   menú (que va después en el DOM) se despliega HACIA ARRIBA en flujo, empujando
-   la sección de notas — sin overlay ni popover flotante. */
-.vault-header {
-  flex: 0 0 auto;
+/* ── Vistas de la barra lateral (se eligen en el riel) ───────────────────── */
+.sidebar-view {
+  flex: 1;
+  min-height: 0;
   display: flex;
-  /* Orden normal (trigger arriba, lista abajo) para que abra igual que las
-     secciones — título arriba, contenido abajo. Al estar anclado al fondo, el
-     bloque crece hacia arriba: el título sube y la lista se despliega debajo. */
   flex-direction: column;
-  border-top: 1px solid var(--border);
-  background: var(--panel);
 }
-
-/* El trigger de Bóvedas imita la cabecera de sección (NOTAS / LÍNEA DE TIEMPO):
-   misma altura, chevron a la izquierda, etiqueta 11px bold en mayúsculas y color
-   atenuado — para que las tres piezas del sidebar compartan look & feel. */
-.vault-trigger {
+.sidebar-view[hidden] { display: none; }
+.sidebar-view-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
   display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 4px;
-  width: 100%;
-  height: 22px;
-  padding: 0 8px;
-  background: transparent;
-  border: none;
-  border-radius: 0;
+  flex-direction: column;
+}
+.sidebar-view-title {
+  flex: 1;
+  margin: 0;
+  padding: 0 10px;
   color: var(--muted);
-}
-
-.vault-trigger:hover {
-  background: var(--panel-2);
-}
-
-.vault-trigger .twisty {
-  color: var(--muted);
-}
-
-.vault-trigger-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-size: 11px;
   font-weight: 600;
-  text-transform: uppercase;
   letter-spacing: 0.5px;
 }
 
 /* Overlay de captura de clicks fuera; compartido por BranchSwitcher y
-   VersionGraph (VaultSwitcher ya no lo usa: su disclosure va en flujo). */
+   VersionGraph. */
 .vault-overlay {
   position: fixed;
   inset: 0;
@@ -612,18 +588,15 @@ body.resizing-col {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 }
 
-/* En el selector el disclosure va en flujo y se despliega hacia arriba: la
-   línea divisoria va arriba del menú (junto a la sección de notas). */
-.vault-header .vault-menu {
+/* En la vista Cuadernos la lista va en flujo, no flotante. */
+.vault-menu.vault-panel {
   position: static;
-  min-width: 0;
   max-width: none;
+  min-width: 0;
+  background: none;
   border: none;
   border-radius: 0;
   box-shadow: none;
-  border-top: 1px solid var(--border);
-  max-height: 40vh;
-  overflow: auto;
 }
 
 .vault-menu li {
@@ -675,6 +648,7 @@ body.resizing-col {
   display: flex;
   align-items: center;
   gap: 8px;
+  margin: 12px 0;
   font-size: 13px;
   cursor: pointer;
 }
@@ -1484,8 +1458,8 @@ body.resizing-row { cursor: row-resize; user-select: none; }
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 0 0 4px;
-  font-size: 18px;
+  margin: 0 0 8px;
+  font-size: 16px;
 }
 
 .quick-actions {
@@ -1544,8 +1518,9 @@ body.resizing-row { cursor: row-resize; user-select: none; }
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: 8px;
-  padding: 10px 12px;
+  padding: 8px 10px;
   font: inherit;
+  font-size: 13px;
   resize: vertical;
 }
 
@@ -1596,10 +1571,17 @@ body.resizing-row { cursor: row-resize; user-select: none; }
   margin-top: 18px;
 }
 
+/* Acciones de un diálogo: Cancelar mide lo mismo que la principal. */
+.modal-actions button,
+.nv-actions button {
+  padding: 7px 14px;
+}
+
 .key-row {
   display: flex;
   gap: 8px;
   align-items: center;
+  font-size: 13px;
 }
 
 .key-set {
@@ -1619,7 +1601,48 @@ body.resizing-row { cursor: row-resize; user-select: none; }
   font-size: 13px;
 }
 
-/* Interruptor (checkbox semántico estilado como switch). Operable por teclado. */
+/* Los ajustes que se prenden y apagan son interruptores, no casillas. */
+:is(.switch-row, .toggle-row, .ps-toggle) input {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 18px;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--panel-2);
+  border: 1px solid color-mix(in srgb, var(--muted) 55%, transparent);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+:is(.switch-row, .toggle-row, .ps-toggle) input::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform 0.15s, background 0.15s;
+}
+
+:is(.switch-row, .toggle-row, .ps-toggle) input:checked {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  border-color: var(--accent);
+}
+
+:is(.switch-row, .toggle-row, .ps-toggle) input:checked::after {
+  transform: translateX(14px);
+  background: var(--accent);
+}
+
+:is(.switch-row, .toggle-row, .ps-toggle) input:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .switch-row {
   display: inline-flex;
   align-items: center;
@@ -1629,52 +1652,6 @@ body.resizing-row { cursor: row-resize; user-select: none; }
   color: var(--text);
 }
 
-.switch-input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-  margin: 0;
-}
-
-.switch-track {
-  position: relative;
-  flex: 0 0 auto;
-  width: 38px;
-  height: 22px;
-  border-radius: 999px;
-  background: var(--panel-2);
-  border: 1px solid var(--border);
-  transition: background 0.15s, border-color 0.15s;
-}
-
-.switch-track::after {
-  content: '';
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--muted);
-  transition: transform 0.15s, background 0.15s;
-}
-
-.switch-input:checked + .switch-track {
-  background: color-mix(in srgb, var(--accent) 28%, transparent);
-  border-color: var(--accent);
-}
-
-.switch-input:checked + .switch-track::after {
-  transform: translateX(16px);
-  background: var(--accent);
-}
-
-.switch-input:focus-visible + .switch-track {
-  outline: 1px solid var(--accent);
-  outline-offset: 2px;
-}
-
 .switch-text {
   color: var(--muted);
   font-size: 12px;
@@ -1682,8 +1659,19 @@ body.resizing-row { cursor: row-resize; user-select: none; }
 
 .hint {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   margin: 6px 0 0;
+}
+
+/* Que la aclaración no quede pegada a lo que sigue. */
+.hint + :is(.key-row, .nv-actions, .modal-sub) {
+  margin-top: 12px;
+}
+
+/* El triángulo avisa que se despliega. */
+summary.field-label {
+  display: list-item;
+  cursor: pointer;
 }
 
 /* Ajustes → Memoria para IA: bloques de configuración copiables. */
@@ -2641,7 +2629,7 @@ body.resizing-row { cursor: row-resize; user-select: none; }
 }
 
 .settings-nav {
-  width: 184px;
+  width: 200px;
   flex-shrink: 0;
   border-right: 1px solid var(--border);
   padding: 10px 8px;
@@ -2681,6 +2669,7 @@ body.resizing-row { cursor: row-resize; user-select: none; }
   color: var(--accent);
   font-weight: 600;
 }
+.help-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 12px 0 18px; }
 
 .settings-content {
   flex: 1;
@@ -2689,9 +2678,6 @@ body.resizing-row { cursor: row-resize; user-select: none; }
   padding: 18px 22px;
 }
 
-.settings-section h2 {
-  margin: 0 0 4px;
-}
 
 .settings-actions {
   margin: 0;
@@ -2929,25 +2915,54 @@ body.resizing-row { cursor: row-resize; user-select: none; }
 
 .nv-head h2 {
   margin: 0;
-  font-size: 15px;
 }
 
-.nv-tabs {
-  display: flex;
-  gap: 6px;
-}
-
-.nv-tabs button {
-  flex: 1;
-  justify-content: center;
-  background: transparent;
+/* Selector segmentado: un solo control, con las opciones del mismo ancho. */
+.segmented {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 2px;
+  padding: 3px;
+  background: var(--bg);
   border: 1px solid var(--border);
+  border-radius: 8px;
 }
 
-.nv-tabs button.active {
+.segmented button {
+  padding: 6px 8px;
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--muted);
+  background: transparent;
+  border-color: transparent;
+}
+
+.segmented button:hover {
+  color: var(--text);
+}
+
+.segmented button:is([aria-pressed='true'], [aria-checked='true']) {
+  color: var(--text);
   background: var(--panel-2);
-  border-color: var(--accent);
+  border-color: var(--border);
+}
+
+.segmented button:is([aria-pressed='true'], [aria-checked='true']) svg {
   color: var(--accent);
+}
+
+/* Mismo alto en las tres opciones: al cambiar, el diálogo no salta. */
+.nv-pane {
+  min-height: 236px;
+}
+
+.nv-pane .hint {
+  margin: 0;
+}
+
+.nv-pane .nv-actions {
+  margin-top: auto;
 }
 
 .nv-body {
@@ -3053,16 +3068,21 @@ body.resizing-row { cursor: row-resize; user-select: none; }
 }
 
 .nv-connect {
+  flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  align-items: flex-start;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
 }
 
-.nv-device {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+.nv-connect p {
+  margin: 0;
+  max-width: 34ch;
+  line-height: 1.5;
 }
 
 .nv-code {
@@ -3497,17 +3517,6 @@ body.resizing-row { cursor: row-resize; user-select: none; }
 }
 
 /* ── Ajustes → Apariencia ──────────────────────────────────────────────────── */
-.theme-choices {
-  display: flex;
-  gap: 6px;
-  margin-bottom: 18px;
-  flex-wrap: wrap;
-}
-.theme-choices button.active {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-}
-
 /* ── Búsqueda de texto completo (sidebar) ─────────────────────────────────── */
 .search-panel {
   display: flex;
@@ -4094,6 +4103,27 @@ kbd {
 /* ── Agente sobre las notas (panel derecho) ──────────────────────────────── */
 .activity-bar-top { padding: 6px 0; }
 .activity-btn.active { color: var(--accent); }
+.activity-sep {
+  width: 24px;
+  margin: 4px 0;
+  border: none;
+  border-top: 1px solid var(--border);
+}
+.activity-count {
+  position: absolute;
+  top: 3px;
+  right: 1px;
+  min-width: 15px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #16161a;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 15px;
+  text-align: center;
+}
+:root[data-theme='light'] .activity-count { color: #fff; }
 
 .agent-panel {
   position: relative;
@@ -4185,11 +4215,11 @@ kbd {
 }
 :root[data-theme='light'] .sidebar-section-count { color: #fff; }
 
-.inbox-list { list-style: none; margin: 0; padding: 4px 0 8px; max-height: 30vh; overflow-y: auto; }
+.inbox-list { list-style: none; margin: 0; padding: 4px 0 8px; }
 .inbox-item {
   display: block;
   width: 100%;
-  padding: 4px 10px 5px 26px;
+  padding: 4px 10px 5px;
   border: none;
   border-radius: 0;
   background: none;
@@ -4204,6 +4234,11 @@ kbd {
 .inbox-item-time { color: var(--muted); font-size: 11.5px; }
 /* El botón de eliminar ocupa el lugar de la hora al pasar el mouse o enfocarlo. */
 .inbox-folder { margin: 6px 0 8px; color: var(--text); overflow-wrap: anywhere; user-select: text; }
+.inbox-config { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 8px 10px 12px; font-size: 12px; }
+.inbox-config .inbox-field { flex-wrap: wrap; align-self: stretch; gap: 6px; margin: 0; font-size: 12px; }
+.inbox-config .inbox-field > label { width: 100%; color: var(--muted); }
+.inbox-config .inbox-folder { margin: 0; color: var(--muted); }
+.inbox-config button { font-size: 12.5px; }
 .inbox-row { position: relative; }
 .inbox-row .node-del { position: absolute; top: 5px; right: 8px; }
 .inbox-row:hover .inbox-item:enabled .inbox-item-time,
@@ -4251,7 +4286,6 @@ kbd {
 }
 .inbox-move select { width: 200px; }
 .inbox-move button.primary { padding: 5px 12px; font-size: 13px; }
-.inbox-move button:disabled { opacity: 0.5; cursor: default; }
 .inbox-move .hint { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
 .inbox-move .hint:empty { display: none; }
 .inbox-move .modal-error { flex-basis: 100%; margin: 0; }
@@ -4283,7 +4317,6 @@ kbd {
 .inbox-topic select.undecided { border-color: #ff8a5c; }
 .inbox-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; border-top: 1px solid var(--border); margin-top: 6px; padding-top: 14px; }
 .inbox-actions button { padding: 6px 12px; font-size: 13px; }
-.inbox-actions button:disabled { opacity: 0.5; cursor: default; }
 .inbox-actions .hint { margin: 0; }
 
 .inbox-field { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; }
@@ -4292,7 +4325,6 @@ kbd {
 .inbox-field > label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inbox-field .text-input { flex: 1; min-width: 0; padding: 7px 10px; font-size: 13px; }
 .inbox-field button { padding: 6px 11px; }
-.inbox-field button:disabled { opacity: 0.5; cursor: default; }
 .inbox-field .hint { margin: 0; padding: 8px 0; }
 .inbox-subhead { margin: 18px 0 0; font-size: 14px; font-weight: 600; }
 
