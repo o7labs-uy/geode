@@ -6,16 +6,18 @@
  * del host: sin acceso a la API global de Geode, al DOM del host ni a Node. El
  * único canal es el `MessagePort` que se transfiere al iframe en el mensaje `init`.
  *
- * El documento del iframe lo sirve el main por `geode-plugin://sandbox/sandbox.html`
- * con SU PROPIA CSP (ver `main/pluginSandbox.ts`). NO se usa `srcdoc`: un iframe
+ * El documento del iframe lo sirve el main por `geode-plugin`
+ * con SU PROPIA CSP (ver `src-tauri/src/protocols.rs`). NO se usa `srcdoc`: un iframe
  * srcdoc hereda el CSP estricto del renderer principal (`script-src 'self'`) y el
  * runtime no podía ejecutarse. Tras `load`, el host le manda el texto del runtime
  * (`boot`) y después la fuente del plugin con el port (`init`). La CSP del
  * sandbox lleva `connect-src 'none'`: el plugin no tiene red.
  */
 
+import { schemeOrigin } from '@shared/attachments'
+
 /** URL del documento del sandbox (servido por el main). */
-const SANDBOX_URL = 'geode-plugin://sandbox/sandbox.html'
+const SANDBOX_URL = `${schemeOrigin('geode-plugin')}/sandbox.html`
 
 /** Margen para que el iframe arranque; si no responde, se loguea sin colgar. */
 const INIT_TIMEOUT_MS = 5000

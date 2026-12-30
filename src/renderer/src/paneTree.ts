@@ -269,8 +269,9 @@ export function setSizes(node: PaneLayout, splitId: string, sizes: number[]): Pa
  * Garantiza que siempre quede al menos una hoja (aunque esté vacía).
  */
 export function prune(node: PaneLayout): PaneLayout {
-  const pruned = pruneInner(node)
-  return pruned ?? makeLeaf()
+  // La hoja vacía conserva su id: con uno nuevo, un refresco del árbol dejaba al
+  // panel enfocado apuntando a una hoja que ya no está y se perdía el clic.
+  return pruneInner(node) ?? { ...allLeaves(node)[0], active: null, preview: null }
 }
 
 function pruneInner(node: PaneLayout): PaneLayout | null {
@@ -316,4 +317,68 @@ export function normalize(node: PaneLayout): PaneLayout {
   })
   const sum = sizes.reduce((a, b) => a + b, 0) || 1
   return { ...node, children, sizes: sizes.map((s) => s / sum) }
+}
+
+// ── Sesión (qué estaba abierto, para restaurarlo al volver) ──────────────────
+
+/** Disposición lista para guardar. Las hojas se nombran por posición: los ids no sobreviven al reinicio. */
+export interface SavedLayout {
+  panes: PaneLayout
+  /** Índice de la hoja enfocada. */
+  active: number
+  /** Índices de las hojas que estaban en vista previa. */
+  previews: number[]
+}
+
+export function serializeLayout(panes: PaneLayout, activePaneId: string, previewIds: Set<string>): SavedLayout {
+  const leaves = allLeaves(panes)
+  return {
+    panes,
+    active: leaves.findIndex((l) => l.id === activePaneId),
+    previews: leaves.flatMap((l, i) => (previewIds.has(l.id) ? [i] : []))
+  }
+}
+
+/**
+ * Rearma una disposición guardada con ids nuevos y sólo las notas que existen.
+ * Los datos vienen de localStorage: ante cualquier forma rara devuelve null.
+ */
+export function restoreLayout(
+  raw: unknown,
+  existing: Set<string>
+): { panes: PaneLayout; activePaneId: string; previewIds: string[] } | null {
+  const saved = raw as Partial<SavedLayout> | null
+  const root = saved && typeof saved === 'object' ? revive(saved.panes) : null
+  if (!saved || !root) return null
+  const before = allLeaves(root)
+  const panes = keepOnly(root, existing)
+  const alive = allLeaves(panes).filter((l) => l.tabs.length > 0)
+  if (alive.length === 0) return null
+  const idAt = (i: unknown): string | undefined => {
+    const id = typeof i === 'number' ? before[i]?.id : undefined
+    return alive.some((l) => l.id === id) ? id : undefined
+  }
+  const previews = Array.isArray(saved.previews) ? saved.previews : []
+  return {
+    panes,
+    activePaneId: idAt(saved.active) ?? alive[0].id,
+    previewIds: previews.map(idAt).filter((id): id is string => id !== undefined)
+  }
+}
+
+function revive(raw: unknown): PaneLayout | null {
+  if (!raw || typeof raw !== 'object') return null
+  const n = raw as Record<string, unknown>
+  if (n.kind === 'leaf') {
+    if (!Array.isArray(n.tabs) || !n.tabs.every((p): p is string => typeof p === 'string')) return null
+    const has = (p: unknown): p is string => typeof p === 'string' && (n.tabs as string[]).includes(p)
+    return { ...makeLeaf([...new Set(n.tabs)], has(n.active) ? n.active : null), preview: has(n.preview) ? n.preview : null }
+  }
+  if (n.kind !== 'split' || (n.dir !== 'row' && n.dir !== 'col') || !Array.isArray(n.children)) return null
+  const children = n.children.map(revive)
+  if (children.length === 0 || !children.every((c): c is PaneLayout => c !== null)) return null
+  const sizes = Array.isArray(n.sizes) && n.sizes.length === children.length && n.sizes.every((s) => typeof s === 'number' && s > 0)
+    ? (n.sizes as number[])
+    : children.map(() => 1 / children.length)
+  return { kind: 'split', id: newId('s'), dir: n.dir, children, sizes }
 }

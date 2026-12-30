@@ -9,6 +9,11 @@ export const ATTACHMENTS_DIR = 'adjuntos'
 /** Esquema del protocolo propio que sirve archivos de la bóveda al renderer. */
 export const VAULT_SCHEME = 'geode-vault'
 
+/** Origen de un protocolo propio: en Windows, WebView2 los expone como `http://<esquema>.localhost`. */
+export function schemeOrigin(scheme: string): string {
+  return globalThis.navigator?.userAgent.includes('Windows') ? `http://${scheme}.localhost` : `${scheme}://localhost`
+}
+
 /** Tamaño máximo de un adjunto (bytes). Evita que un pegado accidental llene el repo. */
 export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
 
@@ -67,7 +72,7 @@ export function mimeFor(path: string): string {
  */
 export function vaultFileUrl(relPath: string, oid?: string | null): string {
   const encoded = relPath.split('/').map(encodeURIComponent).join('/')
-  return `${VAULT_SCHEME}://vault/${encoded}${oid ? `?oid=${encodeURIComponent(oid)}` : ''}`
+  return `${schemeOrigin(VAULT_SCHEME)}/${encoded}${oid ? `?oid=${encodeURIComponent(oid)}` : ''}`
 }
 
 /**

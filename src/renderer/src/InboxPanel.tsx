@@ -1,5 +1,5 @@
 import type { JSX } from 'react'
-import { Trash2 } from 'lucide-react'
+import { FolderOpen, Trash2 } from 'lucide-react'
 import type { InboxItem } from '@shared/ipc'
 import { displayName } from '@shared/links'
 import { intlLocale, t } from '@shared/i18n'
@@ -14,22 +14,25 @@ function when(ms: number): string {
 
 export interface InboxPanelProps {
   items: InboxItem[]
-  /** Carpeta de la bandeja, para explicar de dónde sale la lista. */
+  /** Ruta completa de la carpeta de la bandeja: es donde hay que dejar los archivos. */
   folder: string
   openPath: string | null
   /** Durante el viaje en el tiempo no se ordena nada. */
   disabled: boolean
   onOpen: (path: string) => void
+  onOpenFolder: () => void
   /** Pide eliminarlo (la app confirma antes). */
   onDelete: (path: string) => void
 }
 
 /** Lo que otros programas dejaron en la carpeta de la bandeja y todavía no se ordenó. */
-export function InboxPanel({ items, folder, openPath, disabled, onOpen, onDelete }: InboxPanelProps): JSX.Element {
+export function InboxPanel({ items, folder, openPath, disabled, onOpen, onOpenFolder, onDelete }: InboxPanelProps): JSX.Element {
   if (items.length === 0) {
     return (
       <div className="tree-empty">
-        <p>{t('Lo que otros programas dejen en la carpeta «{folder}» aparece acá.', { folder })}</p>
+        <p>{t('Dejá archivos Markdown (.md) en esta carpeta y aparecen acá:')}</p>
+        <p className="inbox-folder">{folder}</p>
+        <button onClick={onOpenFolder}><FolderOpen size={14} /> {t('Abrir la carpeta')}</button>
       </div>
     )
   }

@@ -8,8 +8,12 @@ import { wikilinkExtensions, type LinkEnv } from './wikilinks'
 import { formattingKeymap } from './formatting'
 import { frontmatterExtension } from './frontmatter'
 import { EditorContextMenu, type EditorMenuAt } from './EditorContextMenu'
+import { misspelledAt, spellcheckExtension } from './spellcheck'
+import { PREF_SPELLCHECK, useBoolPref } from '../prefs'
 import { getTheme, subscribeTheme } from '../theme'
 import { useShortcuts } from '../shortcuts'
+import { toggleTask } from '@shared/tasks'
+import type { ScopeKind } from '@shared/rewind'
 import { toCodeMirrorKey, type ShortcutMap } from '@shared/shortcuts'
 
 /**
@@ -75,12 +79,25 @@ interface CodeMirrorEditorProps {
   onPasteFiles?: (files: File[]) => Promise<string | null>
   /** Ocultar el bloque YAML de propiedades (se edita desde el panel). */
   hideFrontmatter?: boolean
+  /** Volver atrás la sección o el fragmento de una línea (menú contextual). */
+  onRewind?: (kind: ScopeKind, line: number) => void
 }
 
 /** Imágenes de un DataTransfer (pegar/soltar). */
 function imageFiles(dt: DataTransfer | null): File[] {
   if (!dt) return []
   return Array.from(dt.files).filter((f) => f.type.startsWith('image/'))
+}
+
+/** Si `pos` cae sobre la casilla de una tarea, la marca o desmarca. */
+function toggleTaskAt(view: EditorView, pos: number): boolean {
+  const line = view.state.doc.lineAt(pos)
+  const box = line.from + line.text.search(/\[[ xX]\]/)
+  if (box < line.from || pos < box || pos > box + 3) return false
+  const next = toggleTask(view.state.doc.toString(), line.number - 1)
+  if (next === null) return false
+  view.dispatch({ changes: { from: box + 1, to: box + 2, insert: next[box + 1] }, userEvent: 'input' })
+  return true
 }
 
 /**
@@ -90,7 +107,7 @@ function imageFiles(dt: DataTransfer | null): File[] {
  */
 export const CodeMirrorEditor = forwardRef<EditorHandle, CodeMirrorEditorProps>(
   function CodeMirrorEditor(
-    { initialDoc, reloadKey, onChange, onRequestAi, extraExtensions, readOnly, linkEnv, onPasteFiles, hideFrontmatter },
+    { initialDoc, reloadKey, onChange, onRequestAi, extraExtensions, readOnly, linkEnv, onPasteFiles, hideFrontmatter, onRewind },
     ref
   ): JSX.Element {
     const hostRef = useRef<HTMLDivElement>(null)
@@ -100,6 +117,8 @@ export const CodeMirrorEditor = forwardRef<EditorHandle, CodeMirrorEditorProps>(
     // Compartimento del tema (claro/oscuro), reconfigurable en caliente.
     const themeComp = useRef(new Compartment())
     const frontmatterComp = useRef(new Compartment())
+    const spellComp = useRef(new Compartment())
+    const [spellcheck] = useBoolPref(PREF_SPELLCHECK, true)
     // Atajos reasignables del editor (IA, formato): se reconfiguran en caliente.
     const keysComp = useRef(new Compartment())
     /** Keymaps de los atajos reasignables del editor para un juego de atajos. */
@@ -226,16 +245,33 @@ export const CodeMirrorEditor = forwardRef<EditorHandle, CodeMirrorEditorProps>(
               openTag: (tag) => linkEnvRef.current?.openTag?.(tag)
             }),
             frontmatterComp.current.of(frontmatterExtension(hideFrontmatter ?? false)),
+            spellComp.current.of(spellcheck ? spellcheckExtension() : []),
             EditorView.domEventHandlers({
+              // Ctrl/Cmd+clic sobre `[ ]` marca la tarea, igual que abre enlaces.
+              mousedown(e, view) {
+                if (!(e.ctrlKey || e.metaKey) || e.button !== 0 || view.state.readOnly) return false
+                const pos = view.posAtCoords({ x: e.clientX, y: e.clientY })
+                return pos != null && toggleTaskAt(view, pos)
+              },
               contextmenu(e, view) {
-                e.preventDefault()
                 // Como en cualquier editor: clic derecho fuera de la selección
                 // mueve el cursor ahí; dentro de ella, la conserva.
                 const pos = view.posAtCoords({ x: e.clientX, y: e.clientY })
                 const { from, to } = view.state.selection.main
                 if (pos != null && (pos < from || pos > to)) view.dispatch({ selection: { anchor: pos } })
                 view.focus()
-                setMenuAt({ x: e.clientX, y: e.clientY })
+                e.preventDefault()
+                const at = { x: e.clientX, y: e.clientY }
+                const wrong = pos == null || view.state.readOnly ? null : misspelledAt(view.state, pos)
+                if (!wrong) {
+                  setMenuAt(at)
+                  return true
+                }
+                // El menú se abre con las sugerencias ya puestas: si llegaran después,
+                // correrían las opciones bajo el mouse.
+                void window.geode.spell.suggest(wrong.word).catch(() => []).then((suggestions) => {
+                  if (viewRef.current === view) setMenuAt({ ...at, spell: { ...wrong, suggestions } })
+                })
                 return true
               },
               paste(e, view) {
@@ -336,6 +372,11 @@ export const CodeMirrorEditor = forwardRef<EditorHandle, CodeMirrorEditorProps>(
       })
     }, [hideFrontmatter])
 
+    // Prender o apagar el corrector desde Ajustes.
+    useEffect(() => {
+      viewRef.current?.dispatch({ effects: spellComp.current.reconfigure(spellcheck ? spellcheckExtension() : []) })
+    }, [spellcheck])
+
     // Al conmutar solo-lectura, reconfigura el compartimento en el MISMO view
     // (sin remontar): EditorState.readOnly bloquea ediciones y editable.of(false)
     // quita el cursor para que el editor del pasado se vea inerte.
@@ -356,6 +397,7 @@ export const CodeMirrorEditor = forwardRef<EditorHandle, CodeMirrorEditorProps>(
             view={viewRef.current}
             at={menuAt}
             onClose={closeMenu}
+            onRewind={onRewind}
             onCreateLinkedNote={linkEnv?.create ? (t) => linkEnvRef.current?.create?.(t) : undefined}
           />
         )}

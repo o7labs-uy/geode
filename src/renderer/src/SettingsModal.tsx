@@ -17,11 +17,12 @@ import { BUILTIN_PLUGINS } from './plugins'
 import { getThemePref, setThemePref, type ThemePref } from './theme'
 import { LOCALES, getLocale, t, type LocalePref } from '@shared/i18n'
 import { tx } from './i18n'
-import { PREF_FORMAT_TOOLBAR, useBoolPref } from './prefs'
+import { PREF_FORMAT_TOOLBAR, PREF_SPELLCHECK, useBoolPref } from './prefs'
 import { InboxSettings } from './InboxSettings'
 import { McpSettings } from './McpSettings'
 import { ShortcutsSettings } from './ShortcutsSettings'
 import { labelOf, useShortcuts } from './shortcuts'
+import { UpdateSettings } from './UpdateSettings'
 
 interface SettingsModalProps {
   /** Sección con la que se abre. */
@@ -60,6 +61,17 @@ export function SettingsModal({ initialSection = 'ai', onClose, onConfigChange }
     if (info.locale !== before) window.location.reload()
   }
   const [formatToolbar, setFormatToolbar] = useBoolPref(PREF_FORMAT_TOOLBAR, true)
+  const [spellcheck, setSpellcheck] = useBoolPref(PREF_SPELLCHECK, true)
+  const [spellLangs, setSpellLangs] = useState<string[] | null>(null)
+  useEffect(() => {
+    window.geode.spell.languages().then(setSpellLangs).catch(() => setSpellLangs([]))
+  }, [])
+  const spellText = (): string => {
+    if (spellLangs?.length === 0) return t('No disponible: Windows no tiene el corrector de tu idioma. Agregalo en Configuración > Hora e idioma')
+    if (!spellcheck) return t('Desactivado')
+    if (spellLangs?.length === 1) return t('Subraya los errores en el idioma de la app')
+    return t('Subraya los errores en español e inglés')
+  }
   /** Atajo global del dictado (null si no se pudo registrar). */
   const shortcuts = useShortcuts()
   const dictationShortcut = shortcuts.globalRegistered ? labelOf('dictation', shortcuts.bindings) : null
@@ -375,6 +387,21 @@ export function SettingsModal({ initialSection = 'ai', onClose, onConfigChange }
                   <span className="switch-track" aria-hidden="true" />
                   <span className="switch-text">{formatToolbar ? t('Visible arriba del editor') : t('Oculta (los atajos siguen funcionando)')}</span>
                 </label>
+
+                <div className="field-label">{t('Corrector ortográfico')}</div>
+                <label className="switch-row">
+                  <input
+                    type="checkbox"
+                    className="switch-input"
+                    checked={spellcheck && spellLangs?.length !== 0}
+                    disabled={spellLangs?.length === 0}
+                    onChange={(e) => setSpellcheck(e.target.checked)}
+                  />
+                  <span className="switch-track" aria-hidden="true" />
+                  <span className="switch-text">{spellText()}</span>
+                </label>
+
+                <UpdateSettings />
 
                 <div className="field-label">{t('Modo Avanzado')}</div>
                 <label className="switch-row">

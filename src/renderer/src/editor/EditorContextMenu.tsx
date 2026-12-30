@@ -3,14 +3,18 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import type { JSX } from 'react'
 import { createPortal } from 'react-dom'
 import type { EditorView } from '@codemirror/view'
-import { ClipboardPaste, Copy, FilePlus2, Scissors, TextSelect } from 'lucide-react'
+import { BookPlus, ClipboardPaste, Copy, FilePlus2, History, Scissors, TextSelect } from 'lucide-react'
 import { linkTargetFromSelection } from '@shared/links'
+import type { ScopeKind } from '@shared/rewind'
 import { IS_MAC } from '../shortcuts'
+import { learnWord, type Misspelled } from './spellcheck'
 
 /** Posición (en pantalla) donde se abrió el menú contextual del editor. */
 export interface EditorMenuAt {
   x: number
   y: number
+  /** Palabra mal escrita bajo el clic, con lo que propone el corrector. */
+  spell?: Misspelled & { suggestions: string[] }
 }
 
 /**
@@ -44,6 +48,8 @@ interface EditorContextMenuProps {
   onClose: () => void
   /** Crea la nota destino del enlace recién insertado (si la app lo permite). */
   onCreateLinkedNote?: (target: string) => void
+  /** Volver atrás la parte donde se hizo clic (línea 0-based). */
+  onRewind?: (kind: ScopeKind, line: number) => void
 }
 
 const MOD = IS_MAC ? '⌘' : 'Ctrl+'
@@ -53,12 +59,13 @@ const MOD = IS_MAC ? '⌘' : 'Ctrl+'
  * y las acciones clásicas (cortar, copiar, pegar, seleccionar todo). Usa el
  * portapapeles del sistema vía `navigator.clipboard`.
  */
-export function EditorContextMenu({ view, at, onClose, onCreateLinkedNote }: EditorContextMenuProps): JSX.Element {
+export function EditorContextMenu({ view, at, onClose, onCreateLinkedNote, onRewind }: EditorContextMenuProps): JSX.Element {
   const menuRef = useRef<HTMLUListElement>(null)
   const [pos, setPos] = useState(at)
   const readOnly = view.state.readOnly
   const { from, to } = view.state.selection.main
   const selection = view.state.sliceDoc(from, to)
+  const line = view.state.doc.lineAt(from).number - 1
   const hasSel = from !== to
   const canLink = !readOnly && !!onCreateLinkedNote && linkTargetFromSelection(selection) !== ''
 
@@ -130,6 +137,17 @@ export function EditorContextMenu({ view, at, onClose, onCreateLinkedNote }: Edi
     if (target) onCreateLinkedNote?.(target)
   }
 
+  const spell = readOnly ? undefined : at.spell
+  /** Cambia la palabra mal escrita, si sigue donde estaba. */
+  const correct = (fix: string): void => {
+    if (!spell || view.state.sliceDoc(spell.from, spell.to) !== spell.word) return
+    view.dispatch({
+      changes: { from: spell.from, to: spell.to, insert: fix },
+      selection: { anchor: spell.from + fix.length },
+      userEvent: 'input'
+    })
+  }
+
   const item = (
     label: string,
     icon: JSX.Element,
@@ -172,6 +190,16 @@ export function EditorContextMenu({ view, at, onClose, onCreateLinkedNote }: Edi
         // Evita que el editor pierda la selección al clickear en el menú.
         onMouseDown={(e) => e.preventDefault()}
       >
+        {spell && (
+          <>
+            {spell.suggestions.map((s) => (
+              <li key={s} className="ctx-spell" onClick={act(() => correct(s))}>{s}</li>
+            ))}
+            {spell.suggestions.length === 0 && <li className="ctx-disabled" aria-disabled>{t('Sin sugerencias')}</li>}
+            {item(t('Agregar al diccionario'), <BookPlus size={14} />, () => learnWord(spell.word), true)}
+            <li className="ctx-sep" />
+          </>
+        )}
         {!readOnly && (
           <>
             {item(
@@ -192,6 +220,13 @@ export function EditorContextMenu({ view, at, onClose, onCreateLinkedNote }: Edi
         {!readOnly && item(t('Pegar'), <ClipboardPaste size={14} />, paste, true, `${MOD}V`)}
         <li className="ctx-sep" />
         {item(t('Seleccionar todo'), <TextSelect size={14} />, selectAll, view.state.doc.length > 0, `${MOD}A`)}
+        {!readOnly && onRewind && (
+          <>
+            <li className="ctx-sep" />
+            {item(t('Volver atrás este fragmento'), <History size={14} />, () => onRewind('block', line), true)}
+            {item(t('Volver atrás esta sección'), <History size={14} />, () => onRewind('section', line), true)}
+          </>
+        )}
       </ul>
     </div>,
     document.body

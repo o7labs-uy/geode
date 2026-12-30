@@ -1,14 +1,20 @@
 # Genera los instaladores de Windows, macOS y Linux, los sube a un release y lo
-# PUBLICA como "latest" cuando los tres terminaron bien (así la landing, que
-# apunta a releases/latest, siempre baja la última versión). Mientras se
-# empaqueta, el release queda en borrador (ver publish en electron-builder.yml)
-# para que nadie descargue una versión a medio subir.
+# PUBLICA como "latest" cuando los tres terminaron bien: de ahí bajan la landing
+# (releases/latest) y las copias instaladas, que se actualizan solas con latest.json.
+# Mientras se empaqueta, el release queda en borrador.
 # Corre en cada merge a main, pero solo publica si la "version" de package.json
 # todavía no tiene un release publicado: para sacar una versión nueva, subirla en
-# el PR. También se puede lanzar a mano desde Actions → Run workflow.
+# el PR (también en src-tauri/Cargo.toml). También se puede lanzar a mano desde
+# Actions → Run workflow.
 #
-# Firma de macOS: se activa sola al cargar estos secrets del repo (sin ellos, el
-# .dmg sale sin firmar):
+# Firma de las actualizaciones (OBLIGATORIA, no se publica sin ella):
+#   TAURI_SIGNING_PRIVATE_KEY           contenido de la clave de `tauri signer generate`
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  su contraseña
+#   La clave pública va en src-tauri/tauri.conf.json. Si la privada se pierde, las
+#   copias instaladas no se pueden actualizar nunca más: guardarla en dos lugares.
+#
+# Firma de macOS: se activa sola al cargar estos secrets (sin ellos, el .dmg pide
+# autorización la primera vez):
 #   MAC_CSC_LINK                 certificado "Developer ID Application" (.p12) en base64
 #   MAC_CSC_KEY_PASSWORD         contraseña del .p12
 #   APPLE_ID                     email de la cuenta de Apple Developer
@@ -34,6 +40,10 @@ concurrency:
   group: instaladores
   cancel-in-progress: false
 
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
 jobs:
   # Crea el release en borrador una sola vez antes de empaquetar, para que los
   # tres jobs en paralelo suban al mismo release en vez de crear duplicados.
@@ -42,29 +52,38 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       empaquetar: ${{ steps.release.outputs.empaquetar }}
+      version: ${{ steps.release.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - name: Crear release en borrador si no existe
         id: release
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CON_CLAVE: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
         run: |
-          VERSION="v$(node -p "require('./package.json').version")"
-          EMPAQUETAR=true
-          if BORRADOR="$(gh release view "$VERSION" --json isDraft --jq .isDraft 2> /dev/null)"; then
-            if [ "$BORRADOR" = "true" ]; then
-              echo "El release $VERSION sigue en borrador; se actualiza a este commit."
-              gh release edit "$VERSION" --target "$GITHUB_SHA"
-            elif [ "$GITHUB_EVENT_NAME" = "push" ]; then
-              echo "La versión $VERSION ya está publicada; no hay nada que empaquetar."
-              EMPAQUETAR=false
-            else
-              echo "El release $VERSION ya existe; se actualizan sus instaladores."
-            fi
-          else
-            gh release create "$VERSION" --draft --title "$VERSION" --notes "Geode $VERSION" --target "$GITHUB_SHA"
+          NUMERO="$(jq -r .version package.json)"
+          VERSION="v$NUMERO"
+          BORRADOR="$(gh release view "$VERSION" --json isDraft --jq .isDraft 2> /dev/null || true)"
+          echo "version=$NUMERO" >> "$GITHUB_OUTPUT"
+          if [ "$BORRADOR" = "false" ] && [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            echo "La versión $VERSION ya está publicada; no hay nada que empaquetar."
+            echo "empaquetar=false" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
-          echo "empaquetar=$EMPAQUETAR" >> "$GITHUB_OUTPUT"
+          if [ "$CON_CLAVE" != "true" ] || [ -z "$(jq -r .plugins.updater.pubkey src-tauri/tauri.conf.json)" ]; then
+            echo "::error::Falta la clave que firma las actualizaciones (ver el comienzo de instaladores.yml). No se publica nada."
+            exit 1
+          fi
+          # Las notas son la sección de esta versión en el CHANGELOG.
+          awk -v v="## [$NUMERO]" 'index($0, "## [") == 1 { on = index($0, v) == 1; next } on' CHANGELOG.md > notas.md
+          if [ -z "$BORRADOR" ]; then
+            gh release create "$VERSION" --draft --title "$VERSION" --notes-file notas.md --target "$GITHUB_SHA"
+          elif [ "$BORRADOR" = "true" ]; then
+            echo "El release $VERSION sigue en borrador; se actualiza a este commit."
+            gh release edit "$VERSION" --notes-file notas.md --target "$GITHUB_SHA"
+          else
+            echo "El release $VERSION ya existe; se actualizan sus instaladores."
+          fi
+          echo "empaquetar=true" >> "$GITHUB_OUTPUT"
 
   build:
     name: ${{ matrix.name }}
@@ -75,15 +94,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: Windows
-            os: windows-latest
-            flag: --win
-          - name: macOS
-            os: macos-latest
-            flag: --mac
-          - name: Linux
-            os: ubuntu-latest
-            flag: --linux
+          - { name: Windows, os: windows-latest }
+          - { name: macOS, os: macos-latest }
+          # La más vieja disponible: el AppImage anda en esa versión y en las siguientes.
+          - { name: Linux, os: ubuntu-22.04 }
     steps:
       - uses: actions/checkout@v4
 
@@ -92,61 +106,65 @@ jobs:
           node-version: 22
           cache: npm
 
+      - name: Bibliotecas del sistema
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev patchelf xdg-utils
+
+      - run: rustup update stable --no-self-update
+
       - name: Instalar dependencias
         run: npm ci
 
-      - name: Compilar
-        run: npm run build
-
-      - name: Empaquetar y subir al release
+      - name: Compilar y empaquetar
         shell: bash
         run: |
-          ARGS=(${{ matrix.flag }} --publish always)
           if [ -n "$MAC_CSC_LINK" ]; then
             # Falla antes que publicar una app firmada a medias.
-            : "${MAC_CSC_KEY_PASSWORD:?falta el secret}" "${APPLE_ID:?falta el secret}"
-            : "${APPLE_APP_SPECIFIC_PASSWORD:?falta el secret}" "${APPLE_TEAM_ID:?falta el secret}"
-            export CSC_LINK="$MAC_CSC_LINK" CSC_KEY_PASSWORD="$MAC_CSC_KEY_PASSWORD"
-            export CSC_IDENTITY_AUTO_DISCOVERY=true
-            ARGS+=(-c.mac.forceCodeSigning=true)
+            : "${MAC_CSC_KEY_PASSWORD:?falta el secret}" "${MAC_APPLE_ID:?falta el secret}"
+            : "${MAC_APP_PASSWORD:?falta el secret}" "${MAC_TEAM_ID:?falta el secret}"
+            export APPLE_CERTIFICATE="$MAC_CSC_LINK" APPLE_CERTIFICATE_PASSWORD="$MAC_CSC_KEY_PASSWORD"
+            export APPLE_SIGNING_IDENTITY="Developer ID Application"
+            export APPLE_ID="$MAC_APPLE_ID" APPLE_PASSWORD="$MAC_APP_PASSWORD" APPLE_TEAM_ID="$MAC_TEAM_ID"
           elif [ "$RUNNER_OS" = "macOS" ]; then
-            echo "::warning::Sin el secret MAC_CSC_LINK: el .dmg sale sin firmar."
+            echo "::warning::Sin el secret MAC_CSC_LINK: el .dmg sale sin firma de Apple."
           fi
-          npx electron-builder "${ARGS[@]}"
+          npx tauri build --config '{"bundle":{"createUpdaterArtifacts":true}}'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           # Los secrets de Apple solo llegan al job de macOS.
           MAC_CSC_LINK: ${{ runner.os == 'macOS' && secrets.MAC_CSC_LINK || '' }}
           MAC_CSC_KEY_PASSWORD: ${{ runner.os == 'macOS' && secrets.MAC_CSC_KEY_PASSWORD || '' }}
-          APPLE_ID: ${{ runner.os == 'macOS' && secrets.APPLE_ID || '' }}
-          APPLE_APP_SPECIFIC_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
-          APPLE_TEAM_ID: ${{ runner.os == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
+          MAC_APPLE_ID: ${{ runner.os == 'macOS' && secrets.APPLE_ID || '' }}
+          MAC_APP_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+          MAC_TEAM_ID: ${{ runner.os == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
 
-      # Copia de los instaladores en la corrida, por si el release falla.
-      - uses: actions/upload-artifact@v4
-        with:
-          name: geode-${{ matrix.name }}
-          path: |
-            dist/*.exe
-            dist/*.dmg
-            dist/*.AppImage
-          if-no-files-found: ignore
-          retention-days: 14
+      - name: Subir al release
+        shell: bash
+        run: |
+          shopt -s nullglob
+          cd src-tauri/target/release/bundle
+          gh release upload "v${{ needs.release.outputs.version }}" --clobber \
+            nsis/*.exe nsis/*.exe.sig dmg/*.dmg macos/*.app.tar.gz macos/*.app.tar.gz.sig \
+            appimage/*.AppImage appimage/*.AppImage.sig
 
   # Publica el release y lo marca como "latest" solo si los tres instaladores
   # se generaron bien. Si alguno falló, queda en borrador para revisarlo.
   publicar:
     name: Publicar release
-    needs: build
-    if: ${{ !inputs.borrador }}
+    needs: [release, build]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Publicar como última versión
+      - name: Avisar a las copias instaladas y publicar
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: v${{ needs.release.outputs.version }}
         run: |
-          VERSION="v$(node -p "require('./package.json').version")"
-          gh release edit "$VERSION" --draft=false --latest
-          echo "Publicado $VERSION como última versión."
+          gh release download "$VERSION" --pattern '*.sig' --dir firmas
+          node scripts/latest-json.mjs "${VERSION#v}" "https://github.com/$GH_REPO/releases/download/$VERSION" firmas > latest.json
+          jq -e '.platforms | length == 3' latest.json
+          gh release upload "$VERSION" latest.json --clobber
+          if [ "${{ inputs.borrador }}" != "true" ]; then
+            gh release edit "$VERSION" --draft=false --latest
+            echo "Publicado $VERSION como última versión."
+          fi

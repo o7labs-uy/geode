@@ -6,16 +6,16 @@ Geode guarda notas personales, claves de API cifradas y un token de GitHub. Nos 
 
 | Versión | Soporte |
 |---|---|
-| 0.8.x (última) | Sí |
-| Anteriores | No: actualizá a la última versión |
+| 2.x | Sí |
+| 1.x y anteriores (Electron) | No: pasá a la última versión |
 
 ## Cómo reportar una vulnerabilidad
 
-**No abras un issue público.** Usá el [reporte privado de vulnerabilidades de GitHub](https://github.com/chewax/geode/security/advisories/new) (pestaña *Security* → *Report a vulnerability*).
+**No abras un issue público.** Usá el [reporte privado de vulnerabilidades de GitHub](https://github.com/o7labs-uy/geode/security/advisories/new) (pestaña *Security* → *Report a vulnerability*).
 
 Incluí, si podés:
 
-- Qué componente está afectado (main, preload, renderer, plugins, sync…).
+- Qué componente está afectado (Rust, ventana, plugins, sync, actualizaciones…).
 - Pasos para reproducirlo o una prueba de concepto.
 - El impacto que ves (lectura de archivos, ejecución de código, filtración de tokens…).
 - Versión de Geode y sistema operativo.
@@ -30,11 +30,12 @@ Incluí, si podés:
 
 Para orientar tu análisis, estas son las garantías que Geode busca dar:
 
-- **Renderer aislado:** `contextIsolation` activado, sin `nodeIntegration`, sandbox de Chromium y una CSP estricta (sin `unsafe-eval`). El renderer solo accede a las funciones expuestas en `window.geode`.
-- **Rutas dentro de la bóveda:** el proceso main valida todas las rutas recibidas por IPC y rechaza las que salen de la carpeta de la bóveda.
+- **Ventana aislada:** corre en el WebView del sistema con una CSP estricta (sin `unsafe-eval`) y solo accede a las funciones expuestas en `window.geode`.
+- **Rutas dentro de la bóveda:** Rust valida todas las rutas que llegan de la ventana y rechaza las que salen de la carpeta de la bóveda.
 - **Plugins aislados:** cada plugin externo corre en un iframe de origen opaco, sin red y sin acceso a `window.geode`; se comunica solo por un `MessagePort`. El HTML que devuelve se sanea con DOMPurify.
 - **Vista previa saneada:** el Markdown se convierte a HTML y se sanea antes de mostrarse.
-- **Secretos cifrados:** el token de GitHub y la clave de OpenRouter se guardan con `safeStorage` del sistema operativo.
+- **Secretos fuera de los archivos:** el token de GitHub y la clave de OpenRouter se guardan en el almacén de credenciales del sistema operativo.
+- **Actualizaciones firmadas:** solo se instala lo que lleva la firma de Geode.
 
 Cualquier forma de romper alguna de estas garantías es un reporte valioso.
 

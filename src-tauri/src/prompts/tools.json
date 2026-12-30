@@ -1,0 +1,291 @@
+[
+ {
+  "name": "list_notes",
+  "title": "Listar notas",
+  "description": "Lista las rutas de todas las notas de la bóveda (o de una carpeta).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "folder": {
+     "type": "string",
+     "description": "Carpeta relativa (opcional), p. ej. \"memoria\"."
+    }
+   }
+  },
+  "annotations": {
+   "readOnlyHint": true
+  }
+ },
+ {
+  "name": "search_notes",
+  "title": "Buscar notas",
+  "description": "Busca notas que contengan TODAS las palabras (ignora mayúsculas y tildes) en el nombre o el texto. Con \"#etiqueta\" devuelve las notas que la tienen (incluye sub-etiquetas). Devuelve rutas y líneas que coinciden.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "query": {
+     "type": "string",
+     "description": "Palabras a buscar."
+    },
+    "limit": {
+     "type": "number",
+     "description": "Máximo de notas (default 20)."
+    }
+   },
+   "required": [
+    "query"
+   ]
+  },
+  "annotations": {
+   "readOnlyHint": true
+  }
+ },
+ {
+  "name": "read_note",
+  "title": "Leer nota",
+  "description": "Lee una nota completa. Devuelve su contenido y su \"version\" (necesaria para sobrescribirla con write_note).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "path": {
+     "type": "string",
+     "description": "Ruta relativa, p. ej. \"memoria/proyectos.md\"."
+    }
+   },
+   "required": [
+    "path"
+   ]
+  },
+  "annotations": {
+   "readOnlyHint": true
+  }
+ },
+ {
+  "name": "write_note",
+  "title": "Escribir nota",
+  "description": "Crea una nota nueva o reescribe una existente completa. Para reescribir una que ya existe, pasá expected_version (la \"version\" de read_note): si la nota cambió desde que la leíste, falla y no pisa nada.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "path": {
+     "type": "string",
+     "description": "Ruta relativa (se agrega .md si falta)."
+    },
+    "content": {
+     "type": "string",
+     "description": "Contenido Markdown completo."
+    },
+    "expected_version": {
+     "type": "string",
+     "description": "Obligatoria si la nota ya existe."
+    },
+    "summary": {
+     "type": "string",
+     "description": "Resumen breve en español de lo que cambiaste (título de la versión en el historial)."
+    }
+   },
+   "required": [
+    "path",
+    "content"
+   ]
+  },
+  "annotations": {
+   "readOnlyHint": false,
+   "destructiveHint": false
+  }
+ },
+ {
+  "name": "edit_note",
+  "title": "Editar nota",
+  "description": "Reemplaza un fragmento EXACTO de una nota por otro. old_text debe aparecer una sola vez (agregá contexto si no).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "path": {
+     "type": "string"
+    },
+    "old_text": {
+     "type": "string",
+     "description": "Texto exacto a reemplazar."
+    },
+    "new_text": {
+     "type": "string",
+     "description": "Texto nuevo."
+    },
+    "summary": {
+     "type": "string",
+     "description": "Resumen breve en español de lo que cambiaste (título de la versión en el historial)."
+    }
+   },
+   "required": [
+    "path",
+    "old_text",
+    "new_text"
+   ]
+  },
+  "annotations": {
+   "readOnlyHint": false,
+   "destructiveHint": false
+  }
+ },
+ {
+  "name": "append_note",
+  "title": "Agregar a nota",
+  "description": "Agrega texto al final de una nota (la crea si no existe). Nunca pisa contenido.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "path": {
+     "type": "string"
+    },
+    "text": {
+     "type": "string",
+     "description": "Markdown a agregar."
+    },
+    "summary": {
+     "type": "string",
+     "description": "Resumen breve en español de lo que cambiaste (título de la versión en el historial)."
+    }
+   },
+   "required": [
+    "path",
+    "text"
+   ]
+  },
+  "annotations": {
+   "readOnlyHint": false,
+   "destructiveHint": false
+  }
+ },
+ {
+  "name": "move_note",
+  "title": "Mover o renombrar",
+  "description": "Mueve o renombra una nota o una carpeta entera y actualiza los [[enlaces]] de toda la bóveda. Falla si el destino ya existe (nunca pisa). Las carpetas se crean solas.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "from": {
+     "type": "string",
+     "description": "Nota o carpeta actual, p. ej. \"Ideas sueltas.md\" o \"viejo\"."
+    },
+    "to": {
+     "type": "string",
+     "description": "Ruta nueva, p. ej. \"proyectos/Ideas.md\" o \"proyectos/viejo\"."
+    },
+    "summary": {
+     "type": "string",
+     "description": "Resumen breve en español de lo que cambiaste (título de la versión en el historial)."
+    }
+   },
+   "required": [
+    "from",
+    "to"
+   ]
+  },
+  "annotations": {
+   "readOnlyHint": false,
+   "destructiveHint": false
+  }
+ },
+ {
+  "name": "archive_note",
+  "title": "Archivar",
+  "description": "Saca una nota o carpeta del medio moviéndola a \"Archivo/\" (conserva su ruta y actualiza enlaces). Usalo en lugar de borrar: sigue en la bóveda y en la historia.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "path": {
+     "type": "string"
+    },
+    "summary": {
+     "type": "string",
+     "description": "Resumen breve en español de lo que cambiaste (título de la versión en el historial)."
+    }
+   },
+   "required": [
+    "path"
+   ]
+  },
+  "annotations": {
+   "readOnlyHint": false,
+   "destructiveHint": false
+  }
+ },
+ {
+  "name": "list_tags",
+  "title": "Listar etiquetas",
+  "description": "Todas las #etiquetas de la bóveda con cuántas notas usan cada una. Para ver las notas de una, usá search_notes con \"#etiqueta\".",
+  "inputSchema": {
+   "type": "object",
+   "properties": {}
+  },
+  "annotations": {
+   "readOnlyHint": true
+  }
+ },
+ {
+  "name": "backlinks",
+  "title": "Enlaces entrantes",
+  "description": "Notas que enlazan a una nota con [[...]], con la línea de cada enlace.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "path": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "path"
+   ]
+  },
+  "annotations": {
+   "readOnlyHint": true
+  }
+ },
+ {
+  "name": "note_history",
+  "title": "Historial de una nota",
+  "description": "Versiones de una nota (más nueva primero): commit, mensaje, autor y fecha.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "path": {
+     "type": "string"
+    },
+    "limit": {
+     "type": "number",
+     "description": "Default 20."
+    }
+   },
+   "required": [
+    "path"
+   ]
+  },
+  "annotations": {
+   "readOnlyHint": true
+  }
+ },
+ {
+  "name": "read_note_version",
+  "title": "Leer versión pasada",
+  "description": "Lee el contenido de una nota en una versión pasada (commit de note_history).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "path": {
+     "type": "string"
+    },
+    "commit": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "path",
+    "commit"
+   ]
+  },
+  "annotations": {
+   "readOnlyHint": true
+  }
+ }
+]

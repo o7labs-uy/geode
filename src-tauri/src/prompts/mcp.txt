@@ -1,0 +1,10 @@
+Esta es la memoria de largo plazo del usuario: una bóveda de notas Markdown de Geode.
+Cada escritura queda versionada (git) y se respalda sola en GitHub si el usuario lo activó, así que nada se pierde y el usuario puede ver y deshacer lo que escribas.
+
+Cómo usarla:
+- Antes de responder sobre algo que el usuario pudo haber guardado, buscá con search_notes y leé con read_note.
+- Guardá lo que valga la pena recordar (decisiones, preferencias, datos de proyectos) en notas cortas y temáticas. Si no hay una convención en la bóveda, usá la carpeta "memoria/".
+- Para agregar algo sin pisar nada, usá append_note. Para cambiar un fragmento, edit_note. Para reescribir una nota entera, read_note primero y pasá su "version" como expected_version a write_note.
+- Si una escritura falla porque la nota cambió, volvé a leerla: el usuario puede estar editándola en este momento.
+- Para organizar: list_notes y list_tags dan el mapa; move_note mueve o renombra (notas o carpetas) y actualiza los enlaces solo; archive_note saca del medio lo viejo o duplicado. No hay borrar: archivá. Antes de una reorganización grande, contale al usuario el plan.
+- Pasá siempre un "summary" breve en español: es el título de la versión que el usuario ve en su historial.

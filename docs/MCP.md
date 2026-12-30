@@ -11,13 +11,13 @@ Lo que lo diferencia de la memoria propia de cada asistente:
 
 ## Conectarlo
 
-En la app: **Ajustes → Memoria para IA**. Ahí está el comando listo para copiar para Claude Code y el bloque JSON para Claude Desktop o Cursor. Ambos lanzan el mismo binario de Geode en modo Node (`ELECTRON_RUN_AS_NODE=1`), así que no hace falta tener Node instalado:
+En la app: **Ajustes → Memoria para IA**. Ahí está el comando listo para copiar para Claude Code y el bloque JSON para Claude Desktop o Cursor. Ambos lanzan el mismo programa de Geode, así que no hace falta instalar nada más:
 
 ```bash
-claude mcp add geode --scope user -e ELECTRON_RUN_AS_NODE=1 -- "<Geode>" "<app>/out/main/mcp.js" --vault "<bóveda>"
+claude mcp add geode --scope user -- "<Geode>" mcp --vault "<bóveda>"
 ```
 
-Con Node instalado y el repo compilado también funciona `node out/main/mcp.js --vault <bóveda>`.
+Si venís de la versión 1 (Electron), volvé a copiar el comando: el anterior apunta a un archivo que ya no existe.
 
 ## Herramientas
 
@@ -48,11 +48,11 @@ No hay borrar: la IA archiva. Todo pasa por la línea de tiempo, así que una re
 
 ## Concurrencia
 
-El problema: la app (con su autosave), uno o varios servidores MCP (por ejemplo, Claude Desktop y Claude Code a la vez) y la sincronización con GitHub pueden tocar la misma bóveda al mismo tiempo, desde procesos distintos. isomorphic-git no protege el index ni los refs entre procesos.
+El problema: la app (con su autosave), uno o varios servidores MCP (por ejemplo, Claude Desktop y Claude Code a la vez) y la sincronización con GitHub pueden tocar la misma bóveda al mismo tiempo, desde procesos distintos. git no coordina por sí solo esas escrituras.
 
 La estrategia combina tres mecanismos. Cada uno cubre un hueco que los otros dejan:
 
-1. **Un solo escritor a la vez (candado entre procesos).** `src/main/fs/vaultLock.ts` crea `.geode/write.lock` con `O_EXCL`, que es atómico en todos los SO. Lo toman los commits, el checkout, la restauración, la integración del sync, las escrituras de la IA y el autosave. Se sostiene solo lo que dura la operación, nunca mientras la app está abierta. Es reentrante dentro del mismo flujo asíncrono y se rompe solo si el proceso dueño murió. El autosave, si el candado tarda, **escribe igual**: lo tipeado por el usuario nunca se descarta por un candado trabado.
+1. **Un solo escritor a la vez (candado entre procesos).** `src-tauri/src/fsx.rs` crea `.geode/write.lock` con `O_EXCL`, que es atómico en todos los SO. Lo toman los commits, el checkout, la restauración, la integración del sync, las escrituras de la IA y el autosave. Se sostiene solo lo que dura la operación, nunca mientras la app está abierta. Es reentrante dentro del mismo flujo asíncrono y se rompe solo si el proceso dueño murió. El autosave, si el candado tarda, **escribe igual**: lo tipeado por el usuario nunca se descarta por un candado trabado.
 
 2. **Concurrencia optimista para la IA.** `read_note` devuelve la `version` de la nota y `write_note` sobre una nota existente la exige. Si la nota cambió desde que la IA la leyó (porque la editaste vos u otra IA), la escritura se rechaza con la versión actual y la IA tiene que releer. `edit_note` es seguro por construcción: falla si el fragmento ya no está. `append_note` no pisa nada.
 
@@ -69,6 +69,6 @@ La estrategia combina tres mecanismos. Cada uno cubre un hueco que los otros dej
 
 ## Limitaciones conocidas
 
-- Con la app cerrada, lo que escribe la IA queda versionado localmente y se sube a GitHub la próxima vez que abrís Geode. El MCP no tiene acceso al token de GitHub, que está cifrado con `safeStorage` y solo lo lee la app.
+- Con la app cerrada, lo que escribe la IA queda versionado localmente y se sube a GitHub la próxima vez que abrís Geode. El MCP no tiene acceso al token de GitHub, que está en el almacén de credenciales del sistema.
 - Por lo mismo, con la app cerrada el MCP no trae lo que otras computadoras subieron.
 - En la línea de tiempo, las versiones de la IA se reconocen por el autor y el prefijo `IA:` en el mensaje. Una marca visual propia queda para una segunda vuelta.

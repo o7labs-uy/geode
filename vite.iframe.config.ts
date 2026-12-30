@@ -23,10 +23,10 @@ import react from '@vitejs/plugin-react'
  */
 export default defineConfig({
   root: resolve('src/renderer'),
+  publicDir: false,
   resolve: {
     alias: {
       '@shared': resolve('src/shared'),
-      '@domain': resolve('src/domain'),
       '@renderer': resolve('src/renderer/src')
     }
   },

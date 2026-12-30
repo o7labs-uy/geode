@@ -1,3 +1,4 @@
+import './bridge'
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { setLocale } from '@shared/i18n'
@@ -13,7 +14,7 @@ async function boot(): Promise<void> {
     setLocale(locale)
     document.documentElement.lang = locale
   } catch {
-    // Sin puente (preload roto) o error: queda el español; App muestra el aviso.
+    // Sin puente o error: queda el español; App muestra el aviso.
   }
   ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
     <React.StrictMode>

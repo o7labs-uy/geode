@@ -4,14 +4,30 @@ Todos los cambios relevantes de Geode se documentan en este archivo.
 
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
-## [Sin publicar]
+## [2.0.0] - 2026-12-30
+
+Geode pasa de Electron a **Tauri y Rust**. Es la misma app y los mismos cuadernos, y suma la transcripción de llamadas. La versión Electron queda discontinuada, en la rama `electron`.
+
+**Para pasar de la versión 1:** desinstalala primero (tus notas y ajustes no se borran) y después instalá esta. Trae tus cuadernos, ajustes y plugins; hay que volver a conectar GitHub, cargar la clave de OpenRouter y copiar de nuevo el comando de la memoria para IA.
 
 ### Agregado
+- **Transcribir llamadas** (Windows): una barra en el borde de la pantalla escucha una llamada, una app, el equipo o el micrófono, y deja la transcripción en la bandeja del cuaderno.
+- **Nota rápida** y **bandeja del sistema**: cerrar la ventana la esconde; se sale desde el icono, con «Salir».
 - **Agente sobre las notas** (Ctrl+Shift+A o el robot de la barra izquierda): busca en lenguaje natural, responde citando las notas y las crea, edita, mueve o archiva si se lo pedís. Funciona con OpenRouter y con las suscripciones a Claude, ChatGPT y Gemini. Cada cambio queda como una versión con autor "Geode (IA)".
 - **Mover a otro cuaderno**: clic derecho en una nota o carpeta para llevarla a otro cuaderno, existente o nuevo, con su historial y las imágenes que usa. Un cuaderno nuevo se puede respaldar en GitHub en el mismo paso.
-- **Bandeja de entrada**: lo que otros programas dejen en la carpeta "Bandeja" aparece abajo de la barra lateral, junto a Cuadernos. Vos decidís cómo tratar cada archivo: moverlo entero a una carpeta (la IA sugiere el proyecto) o, si es una transcripción, separarlo en una nota por proyecto, con el original guardado una sola vez en "Transcripciones". Lo dudoso no se adivina. La IA no se usa hasta que elegís. En Ajustes → Bandeja se puede activar que se ordene sin preguntar.
+- **Bandeja de entrada**: lo que otros programas dejen en la carpeta "Bandeja" aparece abajo de la barra lateral, junto a Cuadernos; desde ahí se abre la carpeta con un clic. Vos decidís cómo tratar cada archivo: moverlo entero a una carpeta (la IA sugiere el proyecto) o, si es una transcripción, separarlo en una nota por proyecto, con el original guardado una sola vez en "Transcripciones". Lo dudoso no se adivina. La IA no se usa hasta que elegís. En Ajustes → Bandeja se puede activar que se ordene sin preguntar.
+- **Volver atrás una parte de la nota**: al pasar el mouse por un título, un párrafo o una lista que cambió, un reloj en el margen muestra sus versiones anteriores y trae la que elijas sin tocar el resto. También con clic derecho y, para la nota entera, desde el reloj de la barra de pestañas. Antes de cambiar algo se guarda una versión de lo actual.
+- **Buscar y reemplazar en la nota** (Ctrl+F, o Ctrl+H).
+- **Corrector ortográfico** en español (con voseo) e inglés, en Windows: subraya los errores y el clic derecho propone correcciones o agrega la palabra al diccionario. Se apaga en Ajustes → General.
+- **Tareas**: las casillas `- [ ]` se marcan con un clic en la vista previa (o Ctrl+clic en el editor), y la sección Tareas de la barra lateral junta las pendientes de todo el cuaderno.
+- **Geode reabre lo que tenías abierto**: pestañas, paneles y vistas previas, por cuaderno.
+- **Actualizaciones automáticas**: la versión nueva se descarga sola, firmada, y se instala al reiniciar.
+
+### Quitado
+- La versión Electron. En macOS y Linux esta versión es experimental: faltan la transcripción de llamadas y el corrector.
 
 ### Corregido
+- El primer clic en una nota podía perderse justo al abrir un cuaderno sin notas abiertas.
 - Los archivos de la bandeja se pueden eliminar desde su propia lista (con el botón o la tecla Supr).
 - Eliminar una nota o carpeta guarda antes una versión de lo que tenía sin versionar: un archivo recién llegado ya no se pierde al borrarlo.
 

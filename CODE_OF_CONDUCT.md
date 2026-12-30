@@ -41,7 +41,7 @@ Este código aplica en todos los espacios de la comunidad y también cuando una 
 Si ves o sufrís un comportamiento inaceptable, contactá a los responsables del proyecto **en privado**:
 
 - Por mensaje directo al responsable del repositorio en GitHub ([@chewax](https://github.com/chewax)), o
-- Abriendo un [reporte privado](https://github.com/chewax/geode/security/advisories/new) si preferís un canal confidencial.
+- Abriendo un [reporte privado](https://github.com/o7labs-uy/geode/security/advisories/new) si preferís un canal confidencial.
 
 Todos los reportes se revisan e investigan con rapidez y equidad. Los responsables respetan la privacidad y la seguridad de quien reporta.
 

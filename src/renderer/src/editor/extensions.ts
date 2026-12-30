@@ -1,6 +1,8 @@
 import { EditorView, keymap, lineNumbers, highlightActiveLine } from '@codemirror/view'
 import { EditorState, type Extension } from '@codemirror/state'
 import { defaultKeymap, history, historyKeymap, indentWithTab, redo, undo } from '@codemirror/commands'
+import { openSearchPanel, search, searchKeymap } from '@codemirror/search'
+import { t } from '@shared/i18n'
 import { markdown } from '@codemirror/lang-markdown'
 import { languages } from '@codemirror/language-data'
 import { defaultHighlightStyle, syntaxHighlighting } from '@codemirror/language'
@@ -30,12 +32,37 @@ export function baseExtensions(): Extension[] {
       { key: 'Mod-y', run: redo, preventDefault: true },
       { key: 'Mod-Shift-z', run: redo, preventDefault: true }
     ]),
+    // Buscar y reemplazar en la nota: Ctrl+F (y Ctrl+H, el habitual en Windows).
+    search({ top: true }),
+    EditorState.phrases.of(searchPhrases()),
+    keymap.of([{ key: 'Ctrl-h', mac: 'Mod-Alt-f', run: openSearchPanel, preventDefault: true }, ...searchKeymap]),
     keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
     // codeLanguages: resalta bloques ```lang dentro del markdown, cargados on-demand.
     markdown({ codeLanguages: languages }),
     EditorView.lineWrapping,
     EditorState.tabSize.of(2)
   ]
+}
+
+/** Textos del panel de búsqueda de CodeMirror (sus claves son en inglés). */
+function searchPhrases(): Record<string, string> {
+  return {
+    Find: t('Buscar en la nota'),
+    Replace: t('Reemplazar con'),
+    next: t('Siguiente'),
+    previous: t('Anterior'),
+    all: t('Seleccionar todas'),
+    'match case': t('Mayúsculas'),
+    regexp: t('Expresión regular'),
+    'by word': t('Palabra completa'),
+    replace: t('Reemplazar'),
+    'replace all': t('Reemplazar todas'),
+    close: t('Cerrar'),
+    'current match': t('coincidencia actual'),
+    'on line': t('en la línea'),
+    'replaced match on line $': t('se reemplazó la coincidencia de la línea $'),
+    'replaced $ matches': t('se reemplazaron $ coincidencias')
+  }
 }
 
 /** Tema claro del editor: fondo y gutter toman las variables de la app. */
