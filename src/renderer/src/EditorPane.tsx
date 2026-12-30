@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { JSX, DragEvent } from 'react'
+import type { JSX, DragEvent, ReactNode } from 'react'
 import type { Extension } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import { isolateHistory } from '@codemirror/commands'
@@ -85,6 +85,8 @@ export interface EditorPaneProps {
   useWikilinks: boolean
   /** Bandeja de entrada: sus archivos se muestran como propuesta de notas, no en el editor. */
   inbox: InboxHost | null
+  /** Botón global que va al final de la barra (solo en el panel de arriba a la derecha). */
+  cornerAction?: ReactNode
 }
 
 const AUTOSAVE_MS = 600
@@ -577,6 +579,7 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
           >
             <SplitSquareHorizontal size={14} />
           </button>
+          {props.cornerAction}
         </div>
       </div>
 
