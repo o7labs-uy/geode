@@ -4,6 +4,13 @@ Todos los cambios relevantes de Geode se documentan en este archivo.
 
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+### Agregado
+- **Conversaciones con el agente que no se pierden**: cada una queda guardada en el cuaderno (`.geode/sesiones`). Al abrir Geode sigue la última; con «+» empezás otra y con el reloj volvés a cualquiera anterior. Eliminar se puede deshacer.
+- **El agente recuerda**: puede buscar y releer las conversaciones anteriores de ese cuaderno.
+- **Elegir si las conversaciones van a GitHub**: en Ajustes → Respaldo en la nube, por cuaderno y por computadora. Apagado de fábrica. Van en una rama aparte (`geode-sesiones`), sin mezclarse con las versiones de las notas.
+
 ## [2.0.0] - 2026-12-30
 
 Geode pasa de Electron a **Tauri y Rust**. Es la misma app y los mismos cuadernos, y suma la transcripción de llamadas. La versión Electron queda discontinuada, en la rama `electron`.

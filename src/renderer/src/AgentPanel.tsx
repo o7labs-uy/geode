@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import type { JSX } from 'react'
-import { Bot, Check, Loader2, Pencil, RotateCcw, Search, Send, Square, TriangleAlert, X } from 'lucide-react'
-import type { AgentStep, AgentTurn } from '@shared/ipc'
+import { Bot, Check, History, Loader2, Pencil, Plus, Search, Send, Square, Trash2, TriangleAlert, X } from 'lucide-react'
+import type { AgentExchange, AgentSessionInfo, AgentStep, AgentTurn } from '@shared/ipc'
 import { t } from '@shared/i18n'
 import { friendlyAiError } from './ai/friendlyError'
 import { MarkdownPreview } from './MarkdownPreview'
+import { relativeDate } from './time/labels'
 
 export interface AgentPanelProps {
   open: boolean
@@ -32,14 +33,12 @@ export interface AgentPanelProps {
 
 const DEFAULT_WIDTH = 340
 
-/** Un pedido y lo que pasó con él. */
-interface Exchange {
-  question: string
-  steps: AgentStep[]
-  /** null mientras trabaja, si falló o si se detuvo. */
-  answer: string | null
-  note?: string
-  failed?: boolean
+/** `note`: el motivo de la falla, que solo se conoce en el momento. */
+type Exchange = AgentExchange & { note?: string }
+
+/** La fecha adelante ordena los archivos; el azar evita choques entre computadoras. */
+function newSessionId(): string {
+  return `${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}-${crypto.randomUUID().slice(0, 8)}`
 }
 
 /** Paso del agente en lenguaje humano. */
@@ -62,6 +61,10 @@ function stepLabel({ tool, target }: AgentStep): string {
     case 'note_history':
     case 'read_note_version':
       return t('Miró versiones de «{target}»', { target })
+    case 'search_sessions':
+      return t('Buscó «{target}» en conversaciones anteriores', { target })
+    case 'read_session':
+      return t('Releyó la conversación «{target}»', { target })
     case 'backlinks':
       return t('Miró los enlaces a «{target}»', { target })
     default:
@@ -72,11 +75,19 @@ function stepLabel({ tool, target }: AgentStep): string {
 /**
  * Agente sobre las notas (Ctrl+Shift+A): un chat que busca, responde citando las
  * notas y las modifica si se lo piden. Cada cambio queda como una versión en la
- * línea de tiempo. Queda montado al cerrarse para no perder la conversación.
+ * línea de tiempo. Las conversaciones se guardan en el cuaderno (.geode/sesiones):
+ * al abrirlo sigue la última, y el historial permite volver a cualquiera.
  */
 export function AgentPanel(props: AgentPanelProps): JSX.Element {
   const { open, focusNonce, ready, disabled, activeNote, files } = props
   const [log, setLog] = useState<Exchange[]>([])
+  const [sessionId, setSessionId] = useState(newSessionId)
+  /** Historial a la vista (null = se ve la conversación). */
+  const [sessions, setSessions] = useState<AgentSessionInfo[] | null>(null)
+  const [deleted, setDeleted] = useState<AgentSessionInfo | null>(null)
+  const [sessionError, setSessionError] = useState<string | null>(null)
+  /** Ya se eligió o empezó una conversación: la última no tiene que pisarla. */
+  const chosenRef = useRef(false)
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   /** Ancho del panel (px), redimensionable y persistido. */
@@ -108,19 +119,83 @@ export function AgentPanel(props: AgentPanelProps): JSX.Element {
     }
   }, [])
 
+  const openSession = async (id: string, stillWanted = (): boolean => true): Promise<void> => {
+    const { exchanges } = await window.geode.ai.readSession(id)
+    if (!stillWanted()) return
+    setSessionId(id)
+    setLog(exchanges)
+    setSessions(null)
+  }
+
+  // Al abrir el cuaderno, sigue la última conversación.
+  useEffect(() => {
+    let mounted = true
+    const free = (): boolean => mounted && !chosenRef.current
+    window.geode.ai
+      .listSessions()
+      .then(([last]) => (last && free() ? openSession(last.id, free) : undefined))
+      .catch((e) => console.warn('[agente] no se pudo abrir la última conversación', e))
+    return () => {
+      mounted = false
+    }
+  }, [])
+
+  const startNew = (): void => {
+    chosenRef.current = true
+    setSessionId(newSessionId())
+    setLog([])
+    setSessions(null)
+    setInput('')
+    inputRef.current?.focus()
+  }
+
+  /** Corre una acción del historial y vuelve a leer la lista. */
+  const inHistory = async (action?: () => Promise<void>): Promise<void> => {
+    setSessionError(null)
+    try {
+      await action?.()
+      setSessions(await window.geode.ai.listSessions())
+    } catch (e) {
+      setSessionError(friendlyAiError(e, t('No se pudo abrir el historial')))
+      setSessions((cur) => cur ?? [])
+    }
+  }
+
+  const pick = async (id: string): Promise<void> => {
+    chosenRef.current = true
+    setSessionError(null)
+    try {
+      await openSession(id)
+    } catch (e) {
+      setSessionError(friendlyAiError(e, t('No se pudo leer esa conversación')))
+    }
+  }
+
+  const remove = (s: AgentSessionInfo): Promise<void> =>
+    inHistory(async () => {
+      await window.geode.ai.deleteSession(s.id)
+      setDeleted(s)
+      if (s.id === sessionId) {
+        chosenRef.current = true
+        setSessionId(newSessionId())
+        setLog([])
+      }
+    })
+
   const ask = async (text: string): Promise<void> => {
     const question = text.trim()
     if (!question || busy || disabled) return
     const history = log.flatMap((x): AgentTurn[] =>
       x.answer === null ? [] : [{ role: 'user', text: x.question }, { role: 'assistant', text: x.answer }]
     )
+    chosenRef.current = true
     setBusy(true)
     setInput('')
-    setLog((prev) => [...prev, { question, steps: [], answer: null }])
+    setLog((prev) => [...prev, { question, steps: [], answer: null, failed: false }])
     try {
       await props.onBeforeAsk()
-      const answer = await window.geode.ai.askAgent([...history, { role: 'user', text: question }], activeNote)
-      patchLast((x) => (answer === null ? { ...x, note: t('Detenido.') } : { ...x, answer }))
+      const answer = await window.geode.ai.askAgent([...history, { role: 'user', text: question }], activeNote, sessionId)
+      patchLast((x) => ({ ...x, answer }))
     } catch (e) {
       const note = friendlyAiError(e, t('El agente no pudo responder.'))
       patchLast((x) => ({ ...x, note, failed: true }))
@@ -166,10 +241,24 @@ export function AgentPanel(props: AgentPanelProps): JSX.Element {
             className="icon-btn"
             title={t('Nueva conversación')}
             aria-label={t('Nueva conversación')}
-            disabled={busy || log.length === 0}
-            onClick={() => setLog([])}
+            disabled={busy || (log.length === 0 && !sessions)}
+            onClick={startNew}
           >
-            <RotateCcw size={14} />
+            <Plus size={14} />
+          </button>
+          <button
+            className="icon-btn"
+            title={t('Conversaciones anteriores')}
+            aria-label={t('Conversaciones anteriores')}
+            aria-pressed={!!sessions}
+            disabled={busy}
+            onClick={() => {
+              setDeleted(null)
+              if (sessions) setSessions(null)
+              else void inHistory()
+            }}
+          >
+            <History size={14} />
           </button>
           <button className="icon-btn" title={t('Cerrar panel')} aria-label={t('Cerrar panel')} onClick={props.onClose}>
             <X size={14} />
@@ -177,7 +266,38 @@ export function AgentPanel(props: AgentPanelProps): JSX.Element {
         </span>
       </header>
 
-      {!ready ? (
+      {sessions ? (
+        <div className="agent-log">
+          {sessionError && <p className="modal-error" role="alert">{sessionError}</p>}
+          {deleted && (
+            <p className="agent-note" role="status">
+              {t('Conversación eliminada.')}
+              <button onClick={() => void inHistory(async () => { await window.geode.ai.restoreSession(deleted.id); setDeleted(null) })}>
+                {t('Deshacer')}
+              </button>
+            </p>
+          )}
+          {sessions.length === 0 && <p className="agent-note">{t('Todavía no hay conversaciones guardadas.')}</p>}
+          <ul className="agent-sessions">
+            {sessions.map((s) => (
+              <li key={s.id} className={s.id === sessionId ? 'active' : ''}>
+                <button className="agent-session" title={s.title} onClick={() => void pick(s.id)}>
+                  <span>{s.title}</span>
+                  <small>{relativeDate(s.updated)}</small>
+                </button>
+                <button
+                  className="icon-btn"
+                  title={t('Eliminar conversación')}
+                  aria-label={t('Eliminar la conversación «{title}»', { title: s.title })}
+                  onClick={() => void remove(s)}
+                >
+                  <Trash2 size={13} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : !ready ? (
         <div className="agent-empty">
           <p>{props.off ? t('La IA está apagada.') : t('Para usar el agente, elegí un motor de IA.')}</p>
           <button className="primary" onClick={props.off ? props.onTurnOn : props.onOpenSettings}>
@@ -214,9 +334,12 @@ export function AgentPanel(props: AgentPanelProps): JSX.Element {
                 {x.answer !== null && (
                   <MarkdownPreview source={x.answer} files={files} onOpenLink={props.onOpenLink} onOpenTag={props.onOpenTag} />
                 )}
-                {x.note && <p className={x.failed ? 'modal-error' : 'agent-note'}>{x.note}</p>}
-                {busy && i === log.length - 1 && (
+                {busy && i === log.length - 1 ? (
                   <p className="agent-note"><Loader2 size={13} className="spin" /> {t('Trabajando…')}</p>
+                ) : x.answer === null && (
+                  <p className={x.failed ? 'modal-error' : 'agent-note'}>
+                    {x.failed ? (x.note ?? t('El agente no pudo responder.')) : t('Detenido.')}
+                  </p>
                 )}
               </section>
             ))}

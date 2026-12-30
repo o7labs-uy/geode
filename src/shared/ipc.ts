@@ -112,6 +112,12 @@ export const IPC = {
   aiAgentAsk: 'geode:ai-agent-ask',
   aiAgentCancel: 'geode:ai-agent-cancel',
   aiAgentStep: 'geode:ai-agent-step',
+  aiSessionsList: 'geode:ai-sessions-list',
+  aiSessionRead: 'geode:ai-session-read',
+  aiSessionDelete: 'geode:ai-session-delete',
+  aiSessionRestore: 'geode:ai-session-restore',
+  aiSessionsCloudGet: 'geode:ai-sessions-cloud-get',
+  aiSessionsCloudSet: 'geode:ai-sessions-cloud-set',
   dictationCommand: 'geode:dictation-command',
   dictationStatus: 'geode:dictation-status',
   dictationGetShortcut: 'geode:dictation-get-shortcut',
@@ -770,6 +776,24 @@ export interface AgentStep {
   ok: boolean
 }
 
+/** Un pedido al agente y lo que pasó con él. */
+export interface AgentExchange {
+  question: string
+  steps: AgentStep[]
+  /** null si falló, si se detuvo o si todavía está trabajando. */
+  answer: string | null
+  failed: boolean
+}
+
+/** Una conversación guardada en `.geode/sesiones` del cuaderno. */
+export interface AgentSessionInfo {
+  id: string
+  /** Primera línea del primer pedido. */
+  title: string
+  /** Último cambio (ms). */
+  updated: number
+}
+
 export interface AiApi {
   getConfig(): Promise<AiConfig>
   /** Guarda la API key (cifrada en el main). Devuelve la config actualizada. */
@@ -802,13 +826,24 @@ export interface AiApi {
   /**
    * Le pide algo al agente (busca, lee y modifica notas). El último turno es el
    * pedido; `activeNote` es "esta nota". Devuelve la respuesta en Markdown, o null
-   * si se canceló. Un solo pedido a la vez.
+   * si se canceló. Un solo pedido a la vez. Queda guardado en la conversación
+   * `sessionId` (se crea si no existe).
    */
-  askAgent(turns: AgentTurn[], activeNote: string | null): Promise<string | null>
+  askAgent(turns: AgentTurn[], activeNote: string | null, sessionId: string): Promise<string | null>
   /** Detiene el pedido en curso. Lo que ya cambió queda versionado. */
   cancelAgent(): Promise<void>
   /** Avisa cada paso del agente mientras trabaja. */
   onAgentStep(cb: (step: AgentStep) => void): () => void
+  /** Conversaciones de este cuaderno, de la más reciente a la más vieja. */
+  listSessions(): Promise<AgentSessionInfo[]>
+  readSession(id: string): Promise<{ exchanges: AgentExchange[] }>
+  /** La saca de la lista; `restoreSession` la devuelve. */
+  deleteSession(id: string): Promise<void>
+  restoreSession(id: string): Promise<void>
+  /** ¿Las conversaciones de este cuaderno van a GitHub? null si no hay cuaderno abierto. */
+  getSessionsCloud(): Promise<boolean | null>
+  /** Al activarlo se suben en el momento. Si eso falla, queda activado y avisa. */
+  setSessionsCloud(on: boolean): Promise<void>
 }
 
 // ── Dictado por voz (atajo global) ──────────────────────────────────────────

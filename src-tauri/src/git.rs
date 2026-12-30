@@ -12,6 +12,7 @@ use crate::attachments::is_attachment_path;
 use crate::fsx::{atomic_write, inside, ms_of, normalize, now_ms, relative, with_lock};
 use crate::i18n::{t, tf};
 use crate::search::collate;
+use crate::sessions;
 use crate::vault::TreeNode;
 use anyhow::{Context, Result, anyhow, bail};
 use git2::{
@@ -33,7 +34,7 @@ const PROD: &str = "main";
 const FILE_MODE: u32 = 0o100644;
 
 /// Archivos de un árbol: ruta → (blob, modo).
-type Files = BTreeMap<String, (Oid, u32)>;
+pub type Files = BTreeMap<String, (Oid, u32)>;
 
 fn ignored(path: &str) -> bool {
     IGNORED_TOP.contains(&path.split('/').next().unwrap_or_default())
@@ -72,7 +73,7 @@ impl Author {
         let name = name.unwrap_or_else(|| "geode".into());
         Self { email: format!("{name}@localhost"), name }
     }
-    fn signature(&self) -> Result<Signature<'static>> {
+    pub fn signature(&self) -> Result<Signature<'static>> {
         Ok(Signature::now(&self.name, &self.email)?)
     }
 }
@@ -108,7 +109,7 @@ fn index_of(repo: &Repository, commit: Option<Oid>) -> Result<Index> {
     }
     Ok(index)
 }
-fn files_at(repo: &Repository, commit: Option<Oid>) -> Result<Files> {
+pub fn files_at(repo: &Repository, commit: Option<Oid>) -> Result<Files> {
     let index = index_of(repo, commit)?;
     let blob = |e: &IndexEntry| e.mode & 0o170000 != 0o160000; // los submódulos no son archivos
     Ok(index.iter().filter(blob).map(|e| (String::from_utf8_lossy(&e.path).into_owned(), (e.id, e.mode))).collect())
@@ -296,7 +297,7 @@ pub fn changes(dir: &Path) -> Result<Vec<String>> {
 
 // ── Commits ─────────────────────────────────────────────────────────────────
 
-fn write_commit(repo: &Repository, tree: Oid, parents: &[Oid], message: &str, author: &Signature, committer: &Signature) -> Result<Oid> {
+pub fn write_commit(repo: &Repository, tree: Oid, parents: &[Oid], message: &str, author: &Signature, committer: &Signature) -> Result<Oid> {
     let parents = parents.iter().map(|p| repo.find_commit(*p)).collect::<Result<Vec<_>, _>>()?;
     let refs: Vec<_> = parents.iter().collect();
     Ok(repo.commit(None, author, committer, message, &repo.find_tree(tree)?, &refs)?)
@@ -831,11 +832,8 @@ fn callbacks<'a>(token: &'a str) -> RemoteCallbacks<'a> {
     cb
 }
 
-/// Sube la rama actual. Devuelve la rama y lo que subió.
-pub fn push(dir: &Path, url: &str, token: &str) -> Result<(String, String)> {
-    let repo = open(dir)?;
-    let branch = require_branch(&repo)?;
-    let tip = branch_tip(&repo, &branch).context("rama sin versiones")?;
+/// Sube una ref. Falla si la nube la rechaza.
+pub fn push_ref(repo: &Repository, url: &str, token: &str, refspec: &str) -> Result<()> {
     let mut rejected = None;
     {
         let mut cb = callbacks(token);
@@ -845,12 +843,21 @@ pub fn push(dir: &Path, url: &str, token: &str) -> Result<(String, String)> {
         });
         let mut opts = PushOptions::new();
         opts.remote_callbacks(cb);
-        // Se sube `tip` y no "la rama": si justo se guardó otra versión, no se la da por subida.
-        repo.remote_anonymous(url)?.push(&[format!("refs/heads/{branch}:refs/heads/{branch}")], Some(&mut opts))?;
+        repo.remote_anonymous(url)?.push(&[refspec], Some(&mut opts))?;
     }
     if let Some(reason) = rejected {
         bail!("push rejected: {reason}");
     }
+    Ok(())
+}
+
+/// Sube la rama actual. Devuelve la rama y lo que subió.
+pub fn push(dir: &Path, url: &str, token: &str) -> Result<(String, String)> {
+    let repo = open(dir)?;
+    let branch = require_branch(&repo)?;
+    let tip = branch_tip(&repo, &branch).context("rama sin versiones")?;
+    // Se anota `tip` y no "la rama": si justo se guardó otra versión, no se la da por subida.
+    push_ref(&repo, url, token, &format!("refs/heads/{branch}:refs/heads/{branch}"))?;
     repo.reference(&format!("refs/remotes/origin/{branch}"), tip, true, "push")?;
     Ok((branch, tip.to_string()))
 }
@@ -878,11 +885,17 @@ pub fn sync(dir: &Path, url: &str, token: &str) -> Result<Synced> {
         None => (false, vec![]),
     };
     let (branch, oid) = push(dir, url, token)?;
+    // Después de las notas: en un repositorio vacío, la primera rama que sube es la principal.
+    if sessions::cloud(dir)
+        && let Err(e) = sessions::sync(dir, url, token)
+    {
+        eprintln!("[respaldo] las conversaciones no se pudieron subir: {e}");
+    }
     Ok(Synced { branch, oid, pulled, cloud_copies })
 }
 
 /// Punta de `branch` en la nube, o `None` si allá todavía no existe.
-fn fetch_tip(dir: &Path, url: &str, branch: &str, token: &str) -> Result<Option<Oid>> {
+pub fn fetch_tip(dir: &Path, url: &str, branch: &str, token: &str) -> Result<Option<Oid>> {
     let repo = open(dir)?;
     let mut remote = repo.remote_anonymous(url)?;
     let local = format!("refs/remotes/origin/{branch}");

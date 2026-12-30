@@ -146,7 +146,13 @@ const api: GeodeApi = {
     setCliModel: (engine, model) => ipcRenderer.invoke(IPC.aiSetCliModel, engine, model),
     detectClis: () => ipcRenderer.invoke(IPC.aiDetectClis),
     testEngine: (engine) => ipcRenderer.invoke(IPC.aiTestEngine, engine),
-    askAgent: (turns, activeNote) => ipcRenderer.invoke(IPC.aiAgentAsk, turns, activeNote),
+    askAgent: (turns, activeNote, sessionId) => ipcRenderer.invoke(IPC.aiAgentAsk, turns, activeNote, sessionId),
+    listSessions: () => ipcRenderer.invoke(IPC.aiSessionsList),
+    readSession: (id) => ipcRenderer.invoke(IPC.aiSessionRead, id),
+    deleteSession: (id) => ipcRenderer.invoke(IPC.aiSessionDelete, id),
+    restoreSession: (id) => ipcRenderer.invoke(IPC.aiSessionRestore, id),
+    getSessionsCloud: () => ipcRenderer.invoke(IPC.aiSessionsCloudGet),
+    setSessionsCloud: (on) => ipcRenderer.invoke(IPC.aiSessionsCloudSet, on),
     cancelAgent: () => ipcRenderer.invoke(IPC.aiAgentCancel),
     onAgentStep: (cb) => {
       const handler = (_e: null, step: AgentStep): void => cb(step)
