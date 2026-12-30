@@ -20,6 +20,7 @@ import { useEscape } from './useEscape'
 import { tx } from './i18n'
 import { PREF_FORMAT_TOOLBAR, PREF_SPELLCHECK, useBoolPref } from './prefs'
 import { InboxSettings } from './InboxSettings'
+import { SessionsBackup } from './SessionsBackup'
 import { McpSettings } from './McpSettings'
 import { ShortcutsSettings } from './ShortcutsSettings'
 import { labelOf, useShortcuts } from './shortcuts'
@@ -720,6 +721,7 @@ export function SettingsModal({ initialSection = 'ai', onClose, onShowTour, onAs
                     </p>
                   </>
                 )}
+                <SessionsBackup />
               </section>
             )}
 

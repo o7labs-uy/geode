@@ -6,6 +6,11 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+### Agregado
+- **Conversaciones con el agente que no se pierden**: cada una queda guardada en el cuaderno (`.geode/sesiones`). Al abrir Geode sigue la última; con «+» empezás otra y con el reloj volvés a cualquiera anterior. Eliminar se puede deshacer.
+- **El agente recuerda**: puede buscar y releer las conversaciones anteriores de ese cuaderno.
+- **Elegir si las conversaciones van a GitHub**: en Ajustes → Respaldo en la nube, por cuaderno y por computadora. Apagado de fábrica. Van en una rama aparte (`geode-sesiones`), sin mezclarse con las versiones de las notas.
+
 ### Cambiado
 - **Bandeja** y **Cuadernos** pasan a la barra de iconos de la izquierda: Bandeja arriba, junto a Notas, y Cuadernos abajo, sobre Ajustes. Cada una ocupa toda la barra lateral, y el icono de la bandeja muestra cuántos archivos esperan. Dentro de Bandeja, la configuración de la carpeta y los archivos van en secciones separadas que se pliegan. La carpeta de la bandeja ya no se repite en el Explorador.
 - Las secciones de la barra lateral arrancan **cerradas**, salvo el Explorador y los archivos de la bandeja. Las que ya abriste o cerraste quedan como las dejaste.
