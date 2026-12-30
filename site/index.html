@@ -6,8 +6,9 @@
 <meta name="description" content="Geode es una app de notas en Markdown que guarda cada versión por vos. Gratis, de código abierto y sin conexión.">
 <meta property="og:title" content="Geode · Escribí sin miedo a perder nada">
 <meta property="og:description" content="Notas en Markdown con memoria: volvé a cualquier versión anterior. Para Windows, y experimental en macOS y Linux.">
+<meta name="theme-color" content="#16161a">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
-<style>html{color-scheme:dark;background:#101314}[hidden]{display:none!important}body{margin:0}img{max-width:100%}</style>
+<style>html{color-scheme:dark;background:#16161a}[hidden]{display:none!important}body{margin:0}img{max-width:100%}</style>
 <title>Geode · Escribí sin miedo a perder nada</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,11 +17,10 @@
   /* Layout: hero en dos columnas (tesis + demo de la línea de tiempo), luego bandas de ancho completo con contenido a 1120px. */
   :root {
     /* La página es siempre oscura. */
-    --bg: #101314; --surface: #181c1e; --sunken: #141819; --line: #2b3235;
-    --fg: #e7ebeb; --muted: #9aa5a8;
-    --accent: #edb14a; --accent-fg: #1b1406; --ink: #edb14a; --accent-soft: #33291a;
-    --ok: #5fc795; --add-bg: #17301f; --add-fg: #7fd6a8; --del-bg: #3a1d1a; --del-fg: #f59a8c;
-    --past: #2dd4bf; /* en la app, todo lo que es del pasado */
+    --bg: #16161a; --surface: #202027; --sunken: #1c1c22; --line: #34343e;
+    --fg: #e6e6ea; --muted: #a3a3af;
+    /* Los colores de la app: mismo fondo y un solo acento, el de Geode. */
+    --accent: #b794f6; --on-accent: #1d1033;
     --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 24px 60px -20px rgba(0, 0, 0, .7);
     color-scheme: dark;
     --f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
@@ -30,7 +30,7 @@
   }
 
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
+  html { scroll-behavior: smooth; scroll-padding-top: 69px; }
   @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
   body {
     background: var(--bg); color: var(--fg);
@@ -40,25 +40,30 @@
   a { color: inherit; }
   .wrap {
     max-width: var(--wrap); margin-inline: auto;
-    padding-left: max(16px, env(safe-area-inset-left, 0px));
-    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-left: max(20px, env(safe-area-inset-left, 0px));
+    padding-right: max(20px, env(safe-area-inset-right, 0px));
   }
   .ico { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 6px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
 
   /* Navegación */
-  .nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 20px; }
+  .skip { position: absolute; left: 16px; top: -60px; z-index: 3; background: var(--fg); color: var(--bg); padding: 12px 16px; border-radius: 8px; }
+  .skip:focus { top: 12px; }
+  .top { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line); }
+  .nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 12px; }
   .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-family: var(--f-display); font-weight: 800; font-size: 22px; letter-spacing: -.01em; }
   .brand img { width: 34px; height: 34px; }
   .nav-links { display: flex; align-items: center; gap: 24px; font-size: 15px; }
+  .nav-links a:not(.btn) { padding-block: 10px; }
   .nav-links a { text-decoration: none; color: var(--muted); }
   .nav-links a:hover { color: var(--fg); }
-  .nav-links .btn { color: var(--accent-fg); }
+  .nav-links .btn { color: var(--fg); }
 
   /* Botones */
   .btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 10px; font: 600 16px/1 var(--f-body); text-decoration: none; border: 1px solid transparent; cursor: pointer; transition: transform .15s ease, background .15s ease; }
   .btn:hover { transform: translateY(-1px); }
-  .btn.primary { background: var(--accent); color: var(--accent-fg); }
+  .btn.primary { background: var(--accent); color: var(--on-accent); }
+  .btn.primary:hover { background: color-mix(in srgb, var(--accent) 85%, #fff); }
   .btn.ghost { background: transparent; color: var(--fg); border-color: var(--line); }
   .btn.ghost:hover { background: var(--surface); }
   .btn.sm { min-height: 44px; padding: 8px 14px; font-size: 14px; }
@@ -71,9 +76,9 @@
   .cta-row { display: flex; flex-wrap: wrap; gap: 12px; }
   .fine { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; color: var(--muted); }
   .fine span { display: inline-flex; align-items: center; gap: 6px; }
-  .fine .ico { width: 16px; height: 16px; color: var(--ok); }
+  .fine .ico { width: 16px; height: 16px; color: var(--muted); }
 
-  /* Demo de la línea de tiempo, sobre anillos de ágata */
+  /* Demo de la línea de tiempo */
   .win { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
   .win-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--sunken); }
   .tab { font-size: 13.5px; font-weight: 600; display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -83,24 +88,24 @@
   .mini { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 12px; font-size: 13.5px; font-weight: 600; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; white-space: nowrap; }
   .mini:hover { border-color: var(--muted); }
   .mini:disabled { opacity: .45; cursor: default; }
-  .mini.go { background: var(--past); border-color: var(--past); color: #06231f; }
+  .mini.go { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
   .mini .ico { width: 15px; height: 15px; }
 
   /* Pantalla: viajar en el tiempo (como en la app: lista de versiones y aviso arriba) */
   .travel { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; min-height: 64px; padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 13.5px; }
-  .travel.past { background: color-mix(in srgb, var(--past) 13%, var(--surface)); border-color: color-mix(in srgb, var(--past) 40%, var(--line)); }
-  .travel b { color: var(--past); }
+  .travel.past { background: color-mix(in srgb, var(--accent) 13%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+  .travel b { color: var(--accent); }
   .travel .say-it { flex: 1 1 150px; min-width: 0; }
   .app { display: grid; grid-template-columns: 200px minmax(0, 1fr); min-height: 370px; }
   .side { border-right: 1px solid var(--line); background: var(--sunken); }
   .side-h { font-size: 12.5px; font-weight: 600; color: var(--muted); padding: 12px 14px 8px; }
   .ver { display: block; width: 100%; text-align: left; border: 0; border-left: 3px solid transparent; background: none; color: var(--fg); padding: 9px 12px 9px 11px; }
   .ver:hover { background: var(--surface); }
-  .ver[aria-pressed="true"] { border-left-color: var(--past); background: color-mix(in srgb, var(--past) 11%, transparent); }
+  .ver[aria-pressed="true"] { border-left-color: var(--accent); background: color-mix(in srgb, var(--accent) 11%, transparent); }
   .ver span { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 14px; }
   .ver small { font-size: 12px; color: var(--muted); }
   .ver i { font-style: normal; font-size: 11.5px; padding: 1px 7px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
-  .ver i.on { background: var(--past); border-color: var(--past); color: #06231f; font-weight: 600; }
+  .ver i.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
   .note { padding: 20px 24px; font-size: 15.5px; min-width: 0; }
   .note h3 { font-size: 23px; font-weight: 600; margin: 0 0 10px; }
   .note h4 { font-size: 17px; font-weight: 600; margin: 16px 0 6px; }
@@ -115,9 +120,12 @@
   h2 { font-family: var(--f-display); font-weight: 800; font-size: clamp(32px, 4vw, 46px); line-height: 1.05; letter-spacing: -.025em; margin: 10px 0 14px; text-wrap: balance; }
   .sec-head p { color: var(--muted); margin: 0; font-size: 18px; }
 
-  .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; counter-reset: s; }
-  .step { display: grid; gap: 10px; align-content: start; }
-  .step-n { font-family: var(--f-mono); font-size: 13px; color: var(--ink); }
+  .layers { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; align-items: center; }
+  .geode { display: block; width: 138%; max-width: none; height: auto; margin-left: -42%; }
+  #como-funciona { overflow: clip; }
+  .layers .sec-head { margin-bottom: 36px; }
+  .steps { display: grid; gap: 26px; }
+  .step { display: grid; gap: 6px; align-content: start; }
   .step h3 { font-family: var(--f-display); font-size: 22px; font-weight: 600; margin: 0; letter-spacing: -.01em; }
   .step p { margin: 0; color: var(--muted); }
   kbd { font-family: var(--f-mono); font-size: 13px; background: var(--sunken); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; color: var(--fg); }
@@ -128,21 +136,21 @@
   /* Pantalla: volver atrás un párrafo */
   .doc { padding: 16px 16px 16px 0; font: 14px/1.6 var(--f-mono); min-height: 210px; overflow-wrap: anywhere; }
   .part { position: relative; padding: 8px 10px 8px 52px; margin-bottom: 6px; }
-  .part.hot { background: color-mix(in srgb, var(--past) 11%, transparent); box-shadow: inset 2px 0 0 var(--past); }
+  .part.hot { background: color-mix(in srgb, var(--accent) 11%, transparent); box-shadow: inset 2px 0 0 var(--accent); }
   .part.rest { color: var(--muted); }
   .part.head { font-weight: 700; }
-  .clock { position: absolute; left: 4px; top: 0; width: 44px; height: 40px; display: grid; place-items: center; border: 0; background: none; color: var(--past); opacity: 0; }
+  .clock { position: absolute; left: 4px; top: 0; width: 44px; height: 40px; display: grid; place-items: center; border: 0; background: none; color: var(--accent); opacity: 0; }
   .part.hot .clock, .clock:focus-visible { opacity: 1; }
-  .clock span { display: grid; place-items: center; width: 28px; height: 26px; border-radius: 6px; background: color-mix(in srgb, var(--past) 16%, var(--surface)); border: 1px solid var(--past); }
+  .clock span { display: grid; place-items: center; width: 28px; height: 26px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 16%, var(--surface)); border: 1px solid var(--accent); }
   .clock .ico { width: 15px; height: 15px; }
-  .doc ins { text-decoration: none; background: color-mix(in srgb, var(--past) 26%, transparent); border-radius: 3px; }
+  .doc ins { text-decoration: none; background: color-mix(in srgb, var(--accent) 26%, transparent); border-radius: 3px; }
   .doc del { color: var(--muted); }
   .rw { border-top: 1px solid var(--line); background: var(--sunken); padding: 12px 14px; font-size: 13.5px; min-height: 108px; display: grid; gap: 10px; align-content: center; }
   .rw-top, .rw-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-  .rw-top .ico { width: 15px; height: 15px; color: var(--past); }
+  .rw-top .ico { width: 15px; height: 15px; color: var(--accent); }
   .rw-key { margin-left: auto; font-size: 12.5px; color: var(--muted); }
-  .rw-key ins { text-decoration: none; background: color-mix(in srgb, var(--past) 26%, transparent); color: var(--fg); border-radius: 3px; padding: 1px 5px; }
-  .rw input { flex: 1 1 120px; min-width: 0; height: 36px; accent-color: var(--past); margin: 0; }
+  .rw-key ins { text-decoration: none; background: color-mix(in srgb, var(--accent) 26%, transparent); color: var(--fg); border-radius: 3px; padding: 1px 5px; }
+  .rw input { flex: 1 1 120px; min-width: 0; height: 36px; accent-color: var(--accent); margin: 0; }
 
   .duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 56px; margin-bottom: 72px; }
   .duo .win { margin-top: 20px; font-size: 14.5px; }
@@ -151,7 +159,7 @@
   .chat ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
   .chat li { display: flex; align-items: center; gap: 7px; }
   .chat li .ico { width: 14px; height: 14px; }
-  .cite { color: var(--ink); }
+  .cite { color: var(--accent); }
   .field { margin: 0 16px 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--muted); }
   .split { padding: 16px; display: grid; gap: 14px; }
   .split > b { font-size: 17px; }
@@ -170,42 +178,51 @@
   .adv { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: center; }
   .adv p { color: var(--muted); font-size: 18px; margin: 0 0 14px; max-width: 32em; }
   .adv ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
-  .adv li { display: flex; gap: 10px; align-items: center; font-size: 16px; }
-  .adv li .ico { width: 18px; height: 18px; color: var(--ok); }
+  .adv li { display: flex; gap: 10px; align-items: flex-start; font-size: 16px; }
+  .adv li .ico { width: 18px; height: 18px; margin-top: 4px; color: var(--muted); }
   .graph { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; font-family: var(--f-mono); font-size: 13px; overflow-x: auto; }
   .graph svg { display: block; width: 100%; height: auto; }
   .g-text { fill: var(--fg); font: 14px var(--f-body); }
-  .g-main { stroke: var(--ink); }
-  .g-branch { stroke: var(--ok); }
-  .g-tag { fill: var(--accent-soft); }
-  .g-tag-t { fill: var(--ink); font: 500 11.5px var(--f-mono); }
+  .g-main { stroke: var(--muted); }
+  .g-branch { stroke: var(--accent); }
+  .g-tag { fill: var(--line); }
+  .g-tag-t { fill: var(--fg); font: 500 11.5px var(--f-mono); }
 
+  #memoria-ia { background: var(--sunken); }
+  @media (min-width: 901px) { #memoria-ia .mcp-card { order: -1; } }
   .mcp-card { display: grid; gap: 12px; }
   .mcp-row { display: grid; gap: 4px; }
   .mcp-who { font: 13px var(--f-body); color: var(--muted); }
   .mcp-msg { font-family: var(--f-body, inherit); font-size: 14.5px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
   .mcp-ver { display: flex; align-items: center; gap: 8px; font: 13.5px/1.45 var(--f-body); color: var(--muted); }
-  .mcp-ver .ico { width: 16px; height: 16px; min-width: 0; flex: none; display: inline-block; color: var(--ok); }
+  .mcp-ver .ico { width: 16px; height: 16px; min-width: 0; flex: none; display: inline-block; color: var(--muted); }
   .mcp-card { min-width: 0; overflow-wrap: anywhere; }
-  .dl { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 40px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 44px; }
+  .dl { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 40px; align-items: center; background: var(--accent); color: var(--on-accent); border-radius: 22px; padding: 44px; }
+  .dl .btn.primary { background: var(--on-accent); color: var(--fg); }
+  .dl .cta-row .btn.ghost { color: var(--on-accent); border-color: var(--on-accent); }
+  .dl .cta-row .btn.ghost:hover { background: color-mix(in srgb, var(--on-accent) 12%, transparent); }
+  .dl :focus-visible { outline-color: var(--on-accent); }
   .dl h2 { margin-top: 0; }
-  .dl p { color: var(--muted); margin: 0 0 24px; }
+  .dl p { color: inherit; margin: 0 0 24px; }
   .dl p.oss { margin: 20px 0 0; font-size: 14.5px; }
   .platforms { display: grid; gap: 10px; }
-  .plat { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+  .plat { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--fg); }
   .plat b { font-weight: 600; }
-  .plat small { display: block; color: var(--muted); font-family: var(--f-mono); font-size: 12px; }
-  .plat-note { margin: 4px 2px 0; font-size: 13px; color: var(--muted); }
+  .plat small { display: block; color: var(--muted); font-size: 13.5px; }
+  .dl .plat-note { margin: 4px 2px 0; font-size: 13px; }
   .also { margin: 14px 0 0; font-size: 14px; color: var(--muted); }
 
   footer { padding-block: 40px 56px; color: var(--muted); font-size: 14px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-  footer a { color: var(--muted); }
-  .foot-links a:first-child { display: inline-flex; align-items: center; gap: 6px; vertical-align: bottom; }
+  footer a { color: var(--muted); padding-block: 12px; }
+  footer, .foot-links { align-items: center; }
+  .foot-links { display: flex; gap: 6px; }
+  .foot-links a:first-child { display: inline-flex; align-items: center; gap: 6px; }
   .foot-links .ico { width: 16px; height: 16px; }
 
   @media (max-width: 900px) {
-    .hero, .adv, .dl, .show, .duo { grid-template-columns: minmax(0, 1fr); gap: 36px; }
-    .steps, .all { grid-template-columns: minmax(0, 1fr); }
+    .hero, .adv, .dl, .show, .duo, .layers { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+    .all { grid-template-columns: minmax(0, 1fr); }
+    .geode { width: 100%; max-width: 420px; margin: -24px auto; }
     .nav-links a:not(.btn) { display: none; }
     .dl { padding: 28px 22px; }
     section.band { padding-block: 64px; }
@@ -220,6 +237,7 @@
   @media (min-width: 601px) and (max-width: 900px) {
     .all { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
+  @media (pointer: coarse) { .mini, .rw input { min-height: 44px; } .mini { min-width: 44px; } }
   @media (prefers-reduced-motion: reduce) {
     .btn { transition: none; }
     .btn:hover { transform: none; }
@@ -241,16 +259,17 @@
   <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
 </svg>
 
-<header class="wrap nav">
+<a class="skip" href="#inicio">Saltar al contenido</a>
+<header class="top"><div class="wrap nav">
   <a class="brand" href="#inicio"><img src="logo.svg" alt="" width="34" height="34">Geode</a>
   <nav class="nav-links" aria-label="Principal">
     <a href="#como-funciona">Cómo funciona</a>
     <a href="#funciones">Funciones</a>
     <a href="#memoria-ia">Memoria para IA</a>
     <a href="#modo-avanzado">Modo Avanzado</a>
-    <a class="btn primary sm" href="#descargar"><svg class="ico"><use href="#i-download"/></svg>Descargar</a>
+    <a class="btn ghost sm" href="#descargar"><svg class="ico"><use href="#i-download"/></svg>Descargar</a>
   </nav>
-</header>
+</div></header>
 
 <main id="inicio">
   <div class="wrap hero">
@@ -265,7 +284,7 @@
         <span><svg class="ico"><use href="#i-check"/></svg>Gratis y de código abierto</span>
         <span><svg class="ico"><use href="#i-check"/></svg>Funciona sin internet</span>
         <span><svg class="ico"><use href="#i-check"/></svg>Sin cuenta para empezar</span>
-        <span><svg class="ico"><use href="#i-check"/></svg>MCP ready</span>
+        <span><svg class="ico"><use href="#i-check"/></svg>Memoria para tus IAs</span>
       </div>
       <p class="also">Para Windows. macOS y Linux, en versión experimental.</p>
     </div>
@@ -284,27 +303,27 @@
   </div>
 
   <section id="como-funciona" class="band">
-    <div class="wrap">
+    <div class="wrap layers">
+      <img class="geode" src="logo.svg" alt="" width="1024" height="1024" loading="lazy">
+      <div>
       <div class="sec-head">
         <h2>Cada versión queda guardada, como las capas de una geoda.</h2>
         <p>No tenés que aprender nada nuevo. Escribís como en cualquier editor y Geode se encarga de recordar.</p>
       </div>
       <div class="steps">
         <div class="step">
-          <span class="step-n">Paso 1</span>
           <h3>Escribís</h3>
           <p>Cada cambio se guarda en disco mientras escribís. Si se corta la luz o se cierra la app, tu texto sigue ahí.</p>
         </div>
         <div class="step">
-          <span class="step-n">Paso 2</span>
           <h3>Guardás una versión</h3>
           <p>Con <kbd>Ctrl</kbd> + <kbd>S</kbd> marcás un punto al que querés poder volver. Le ponés un nombre si querés; si no, Geode lo fecha por vos.</p>
         </div>
         <div class="step">
-          <span class="step-n">Paso 3</span>
           <h3>Volvés cuando quieras</h3>
           <p>La línea de tiempo te muestra tus notas tal como estaban. Si algo te sirve, lo traés al presente sin borrar lo de hoy.</p>
         </div>
+      </div>
       </div>
     </div>
   </section>
@@ -400,7 +419,7 @@
         <p>Geode trae un servidor MCP integrado: Claude, ChatGPT, Cursor, Gemini o cualquier asistente compatible puede buscar y leer tu cuaderno, y guardar lo que vale la pena recordar. Te recomendamos usarlo como la memoria de todas tus IAs.</p>
         <ul>
           <li><svg class="ico"><use href="#i-check"/></svg>Compatible con todos los proveedores: una sola memoria, no una por producto</li>
-          <li><svg class="ico"><use href="#i-check"/></svg>Inmutable: cada cosa que la IA recuerda queda como una versión, y la deshacés con un click</li>
+          <li><svg class="ico"><use href="#i-check"/></svg>Inmutable: cada cosa que la IA recuerda queda como una versión, y la deshacés con un clic</li>
           <li><svg class="ico"><use href="#i-check"/></svg>Viaja sola a todos tus dispositivos con el respaldo en la nube</li>
           <li><svg class="ico"><use href="#i-check"/></svg>Notas Markdown que podés leer y corregir, sin costo extra de IA</li>
         </ul>
@@ -434,14 +453,14 @@
         <svg viewBox="0 0 360 238" role="img" aria-label="Grafo de versiones: la rama idea-valizas sale de «Con presupuesto» y se fusiona antes de la versión final">
           <path class="g-main" d="M20 24 V214" stroke-width="2.5" fill="none"/>
           <path class="g-branch" d="M20 176 C20 156, 48 160, 48 138 V100 C48 78, 20 82, 20 62" stroke-width="2.5" fill="none"/>
-          <circle cx="20" cy="24" r="6" fill="var(--accent)"/><text class="g-text" x="76" y="29">Versión final</text>
+          <circle cx="20" cy="24" r="6" fill="var(--fg)"/><text class="g-text" x="76" y="29">Versión final</text>
           <rect class="g-tag" x="306" y="14" width="44" height="21" rx="6"/><text class="g-tag-t" x="314" y="29">v1.0</text>
-          <circle cx="20" cy="62" r="6" fill="var(--accent)"/><text class="g-text" x="76" y="67">Fusionar idea-valizas</text>
-          <circle cx="48" cy="100" r="6" fill="var(--ok)"/><text class="g-text" x="76" y="105">Agregar horarios</text>
+          <circle cx="20" cy="62" r="6" fill="var(--fg)"/><text class="g-text" x="76" y="67">Fusionar idea-valizas</text>
+          <circle cx="48" cy="100" r="6" fill="var(--accent)"/><text class="g-text" x="76" y="105">Agregar horarios</text>
           <rect class="g-tag" x="250" y="90" width="100" height="21" rx="6"/><text class="g-tag-t" x="258" y="105">idea-valizas</text>
-          <circle cx="48" cy="138" r="6" fill="var(--ok)"/><text class="g-text" x="76" y="143">Probar ruta por Valizas</text>
-          <circle cx="20" cy="176" r="6" fill="var(--accent)"/><text class="g-text" x="76" y="181">Con presupuesto</text>
-          <circle cx="20" cy="214" r="6" fill="var(--accent)"/><text class="g-text" x="76" y="219">Primer borrador</text>
+          <circle cx="48" cy="138" r="6" fill="var(--accent)"/><text class="g-text" x="76" y="143">Probar ruta por Valizas</text>
+          <circle cx="20" cy="176" r="6" fill="var(--fg)"/><text class="g-text" x="76" y="181">Con presupuesto</text>
+          <circle cx="20" cy="214" r="6" fill="var(--fg)"/><text class="g-text" x="76" y="219">Primer borrador</text>
         </svg>
       </div>
     </div>
@@ -451,7 +470,7 @@
     <div class="wrap">
       <div class="dl">
         <div>
-          <h2>Empezá tu primer cuaderno en un click.</h2>
+          <h2>Empezá tu primer cuaderno en un clic.</h2>
           <p><span id="dl-ver"></span>Instalás, ponés un nombre y ya estás escribiendo. El respaldo en la nube lo activás cuando quieras.</p>
           <div class="cta-row">
             <a class="btn primary" href="https://github.com/o7labs-uy/geode/releases/latest"><svg class="ico"><use href="#i-download"/></svg>Descargar Geode</a>
@@ -463,7 +482,7 @@
           <div class="plat"><div><b>Windows 10 y 11</b><small>Instalador .exe</small></div><a data-os="win" aria-label="Descargar para Windows 10 y 11" class="btn ghost sm" href="https://github.com/o7labs-uy/geode/releases/latest">Descargar</a></div>
           <div class="plat"><div><b>macOS 12 o posterior</b><small>.dmg · Apple Silicon · experimental</small></div><a data-os="mac" aria-label="Descargar para macOS 12 o posterior" class="btn ghost sm" href="https://github.com/o7labs-uy/geode/releases/latest">Descargar</a></div>
           <div class="plat"><div><b>Linux</b><small>.AppImage · x64 · experimental</small></div><a data-os="linux" aria-label="Descargar para Linux" class="btn ghost sm" href="https://github.com/o7labs-uy/geode/releases/latest">Descargar</a></div>
-          <p class="plat-note">En macOS, la primera vez que la abras: Ajustes del Sistema → Privacidad y seguridad → «Abrir igualmente». En Linux, dale permiso de ejecución al archivo .AppImage.</p>
+          <p class="plat-note">Si Windows avisa que no reconoce la app: «Más información» → «Ejecutar de todas formas». En macOS, la primera vez que la abras: Ajustes del Sistema → Privacidad y seguridad → «Abrir igualmente». En Linux, dale permiso de ejecución al archivo .AppImage.</p>
         </div>
       </div>
     </div>
@@ -523,8 +542,8 @@
   }
   function $(id) { return document.getElementById(id); }
 
-  // ── Línea de tiempo: `at` es la versión a la vista; `shown`, lo que hay hoy en la nota. ──
-  var at = PRESENT, shown = PRESENT;
+  // ── Arranca en el pasado, que es lo que hay que mostrar. `at` es la versión a la vista; `shown`, lo que hay hoy en la nota. ──
+  var at = 1, shown = PRESENT;
   function travel(msg) {
     var past = at !== PRESENT, v = VERSIONS[at], note = $('note'), bar = $('travel'), list = $('versions'), ul = null;
     note.innerHTML = ''; bar.innerHTML = ''; list.innerHTML = '';
