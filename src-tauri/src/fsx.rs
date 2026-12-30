@@ -276,6 +276,17 @@ mod tests {
     }
 
     #[test]
+    fn case_only_twins_are_the_same_file_only_if_the_disk_says_so() {
+        let dir = tempfile::tempdir().unwrap();
+        let (a, b) = (dir.path().join("nota.md"), dir.path().join("Nota.md"));
+        fs::write(&a, "a").unwrap();
+        let one_file = b.exists();
+        assert_eq!(same_path(&a, &b), one_file);
+        fs::write(&b, "b").unwrap();
+        assert_eq!(same_path(&a, &b), one_file);
+    }
+
+    #[test]
     fn lock_is_exclusive_reentrant_and_released() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join(".geode/write.lock");
