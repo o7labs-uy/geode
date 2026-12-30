@@ -1,3 +1,6 @@
+> [!WARNING]
+> **Versión discontinuada.** Geode ahora está hecho con Tauri y Rust, y vive en la rama [`main`](https://github.com/o7labs-uy/geode). Esta rama guarda el código de la versión Electron tal como quedó: no recibe cambios ni arreglos.
+
 <div align="center">
 
 <img src="resources/logo.svg" alt="Logo de Geode: una geoda low poly" width="140" />
