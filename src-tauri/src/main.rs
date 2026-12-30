@@ -5,6 +5,7 @@ mod ai;
 mod ai_cli;
 mod attachments;
 mod core;
+mod asr;
 mod dictation;
 mod drafts;
 mod eco;
@@ -192,7 +193,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             ipc::ipc, eco::get_state, eco::list_apps, eco::list_installed, eco::app_icon, eco::start, eco::stop,
             eco::mute_mic, eco::list_sessions, eco::get_session, eco::delete_session, eco::export_session,
-            eco::open_file, eco::choose_folder, eco::save_settings, eco::set_key, eco::set_zone, eco::quick_note,
+            eco::open_file, eco::choose_folder, eco::save_settings, eco::set_key, eco::asr, eco::set_zone, eco::quick_note,
             eco::open_geode
         ])
         .setup(setup)

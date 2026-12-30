@@ -2,10 +2,12 @@
 //! suscripción (ver ai_cli.rs). Los errores del proveedor se traducen antes de mostrarse.
 
 use crate::ai_cli::{self, Engine};
+use crate::asr;
 use crate::i18n::{is_en, t};
 use crate::net::{Http, Human, client, human, is_offline, json};
 use crate::settings::{self, Secret};
 use anyhow::{Error, Result, anyhow, bail};
+use base64::Engine as _;
 use regex::Regex;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -219,6 +221,15 @@ fn pick_dictation(models: &[Value], configured: Option<&str>) -> Option<String> 
 }
 
 pub fn transcribe(wav_base64: &str) -> Result<String> {
+    if asr::engine() == asr::Engine::Local {
+        return asr::transcribe(&base64::prelude::BASE64_STANDARD.decode(wav_base64)?).map_err(|e| {
+            if e.is::<Human>() {
+                return e;
+            }
+            eprintln!("[transcripción] {e:#}");
+            human(t("No se pudo transcribir el audio ahora. Probá de nuevo en un momento."))
+        });
+    }
     let key = settings::secret(Secret::OpenRouter)
         .ok_or_else(|| human(t("Para dictar, configurá tu clave de OpenRouter en Ajustes → IA.")))?;
     if wav_base64.is_empty() {

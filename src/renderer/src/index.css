@@ -1828,6 +1828,11 @@ summary.field-label {
   color: #68d391;
 }
 
+.asr-progress {
+  flex: 1;
+  accent-color: var(--accent);
+}
+
 .engine-panel {
   margin-top: 12px;
   padding: 12px;

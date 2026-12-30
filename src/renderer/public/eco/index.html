@@ -50,6 +50,13 @@
   <div id="view-settings" class="view">
     <h2>Transcripción</h2>
     <p id="key-state"></p>
+    <label for="engine">Con qué transcribir</label>
+    <select id="engine"><option value="local">En esta computadora: gratis y sin clave</option><option value="openrouter">OpenRouter: con tu API key</option></select>
+    <div id="with-local">
+    <div class="row"><progress id="asr-progress" max="100" aria-label="Descarga de la transcripción"></progress><button id="asr-action"></button></div>
+    <p class="hint">Se descarga una sola vez y el audio no sale de tu equipo. El texto aparece al terminar cada frase. Mientras escucha ocupa cerca de 1,2 GB de memoria. Modelo Parakeet v3 de NVIDIA, con licencia CC BY 4.0.</p>
+    </div>
+    <div id="with-key">
     <label for="key">API key de OpenRouter</label>
     <form class="row" id="key-form"><input id="key" type="password" autocomplete="off"><button>Guardar</button></form>
     <p class="hint">Se crea en openrouter.ai/settings/keys y se guarda en el almacén de credenciales del sistema. Es la misma que usa la IA de Geode. Se paga por uso, solo por el audio transcripto.</p>
@@ -57,6 +64,7 @@
     <select id="language"><option value="">Detectar</option><option value="es">Español</option><option value="en">Inglés</option><option value="pt">Portugués</option></select>
     <label for="keyterms">Nombres y términos propios</label>
     <textarea id="keyterms" rows="3" placeholder="Uno por línea: personas, empresas, productos"></textarea>
+    </div>
     <label class="check"><input type="checkbox" id="capture_mic"> Transcribir también mi micrófono</label>
 
     <h2>Escucha automática</h2>

@@ -199,8 +199,6 @@ export function App(): JSX.Element {
   // NUNCA se persiste — la app siempre abre en el presente (SOFT-05, T-02-10).
   const [previewOid, setPreviewOid] = useState<string | null>(null)
   const [aiConfig, setAiConfig] = useState<AiConfig | null>(null)
-  const aiConfigRef = useRef<AiConfig | null>(null)
-  aiConfigRef.current = aiConfig
   // Modo Avanzado: revela las superficies git (toolbar, grafo, ramas, paleta).
   // Default false ⇒ experiencia sin jerga git (fail-safe ante error IPC).
   const [advanced, setAdvanced] = useState(false)
@@ -907,11 +905,21 @@ export function App(): JSX.Element {
   /** Empieza a grabar. `target` decide adónde va el texto al terminar. */
   const startDictation = useCallback(async (target: DictationTarget) => {
     if (dictationRef.current || transcribingRef.current) return
-    if (!aiConfigRef.current?.hasKey) {
-      reportDictation({ state: 'error', message: t('Para dictar, configurá tu clave de OpenRouter en Ajustes → IA.') })
-      return
-    }
     try {
+      const asr = await window.geode.asr.status()
+      if (!asr.ready) {
+        reportDictation({
+          state: 'error',
+          message:
+            asr.engine === 'openrouter'
+              ? t('Para dictar, configurá tu clave de OpenRouter en Ajustes → IA.')
+              : asr.state === 'missing'
+                ? t('Para dictar, descargá primero la transcripción. Se hace una sola vez.')
+                : t('La transcripción se está descargando. Probá en un momento.')
+        })
+        if (target === 'cursor') setSettingsOpen('ai')
+        return
+      }
       const rec = await startRecording()
       // Tope de 5 minutos por dictado: corta solo (y transcribe lo grabado).
       const timer = window.setTimeout(() => void stopDictationRef.current(), 5 * 60_000)

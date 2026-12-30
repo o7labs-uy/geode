@@ -7,6 +7,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 ## [Sin publicar]
 
 ### Agregado
+- **Dictar y transcribir llamadas gratis, sin cuenta ni clave**: ahora se transcribe en tu computadora, también sin internet, y el audio no sale de tu equipo. En Ajustes → Inteligencia artificial, «Descargar» baja el modelo una sola vez (488 MB). OpenRouter queda como alternativa. Si ya tenías tu clave cargada, se sigue usando hasta que descargues el modelo.
 - **Recuperar un párrafo borrado**: una marca en el margen muestra lo que había ahí y lo trae de vuelta en su lugar, sin tocar el resto.
 - **Borrador**: probá otra versión de una nota sin tocar la original, mirá qué cambia y pasá todo o sólo las partes que elijas.
 - **Elegir entre dos versiones**: si una nota cambió en dos lugares a la vez, se ven lado a lado y elegís parte por parte.

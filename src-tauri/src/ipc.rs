@@ -11,7 +11,7 @@ use crate::links::{display_name, is_note_path};
 use crate::net::{backup_error, human};
 use crate::settings::{self, Secret, secret, set_secret};
 use crate::vault::{Vault, create_local, move_to_vault};
-use crate::{agent, attachments, dictation, drafts, git, github, inbox, meaning, plugins, sessions, shortcuts, spell, updates};
+use crate::{agent, asr, attachments, dictation, drafts, git, github, inbox, meaning, plugins, sessions, shortcuts, spell, updates};
 use anyhow::{Context, Result, anyhow, bail};
 use base64::Engine as _;
 use serde_json::{Value, json};
@@ -56,6 +56,10 @@ fn handle(window: Option<&WebviewWindow>, channel: &str, mut a: Args) -> Result<
         "git" => git_call(name, a),
         "github" | "vault" | "backup" => cloud_call(name, a),
         "ai" => ai_call(name, a),
+        "asr" => {
+            asr_call(name.trim_start_matches("asr-"), a.opt(0))?;
+            Ok(asr::status())
+        }
         "window" => {
             let w = window.context("sin ventana")?;
             match name {
@@ -658,6 +662,21 @@ pub fn open_url(url: &str) {
     if ["https://", "http://", "mailto:"].iter().any(|s| url.starts_with(s)) {
         let _ = open::that_detached(url);
     }
+}
+
+// ── Transcripción ────────────────────────────────────────────────────────────────
+
+/// Lo usan los Ajustes de Geode y los de la barra de Eco.
+pub fn asr_call(action: &str, value: Option<&str>) -> Result<()> {
+    match action {
+        "status" => {}
+        "set-engine" => asr::set_engine(value.unwrap_or_default())?,
+        "download" => asr::download(),
+        "cancel" => asr::cancel(),
+        "remove" => asr::remove()?,
+        _ => bail!("canal desconocido: asr-{action}"),
+    }
+    Ok(())
 }
 
 // ── IA ───────────────────────────────────────────────────────────────────────────

@@ -339,8 +339,7 @@ function drawSettings() {
   $("language").value = s.language;
   if (document.activeElement !== $("keyterms")) $("keyterms").value = s.keyterms.join("\n");
   $("key").placeholder = state.has_key ? "Pegá otra para cambiarla" : "sk-or-…";
-  $("key-state").textContent = state.has_key ? "Lista para transcribir" : "Falta la API key para transcribir";
-  $("key-state").className = state.has_key ? "" : "warn";
+  drawAsr();
   $("version").textContent = `Geode ${state.version}`;
   for (const b of $("edges").children) b.ariaPressed = (b.dataset.left === "true") === s.left_edge;
   const edit = (i, change) => save({ watched: s.watched.flatMap((w, n) => (n !== i ? [w] : change ? [{ ...w, ...change }] : [])) });
@@ -352,6 +351,25 @@ function drawSettings() {
   }));
   drawAddable();
 }
+/// Con qué se transcribe: en esta computadora o con OpenRouter.
+function drawAsr() {
+  const a = state.asr, local = a.engine === "local";
+  const busy = a.state === "downloading" || a.state === "installing";
+  $("engine").value = a.engine;
+  $("with-local").hidden = !local;
+  $("with-key").hidden = local;
+  $("key-state").className = a.ready || busy ? "" : "warn";
+  $("key-state").textContent = a.ready ? "Lista para transcribir"
+    : !local ? "Falta la API key para transcribir"
+    : a.state === "downloading" ? `Descargando: ${a.percent} %`
+    : busy ? "Instalando…"
+    : a.error ?? "Falta descargar la transcripción";
+  $("asr-progress").hidden = !busy;
+  if (a.state === "downloading") $("asr-progress").value = a.percent;
+  else $("asr-progress").removeAttribute("value"); // sin avance conocido
+  $("asr-action").textContent = busy ? "Cancelar" : a.state === "ready" ? "Quitar" : `Descargar (${a.megabytes} MB)`;
+}
+const asr = (action, value) => call("asr", { action, value });
 function drawAddable() {
   const free = (names) => names.filter((n) => !state.settings.watched.some((w) => same(w.name, n)));
   const now = free([...new Set(apps.map((a) => a.name))]);
@@ -374,6 +392,8 @@ on("choose-folder", "click", async () => {
 });
 on("reset-folder", "click", () => save({ folder: "" }));
 for (const id of ["auto_capture", "capture_mic"]) on(id, "change", () => save({ [id]: $(id).checked }));
+on("engine", "change", () => asr("set-engine", $("engine").value));
+on("asr-action", "click", () => asr({ missing: "download", ready: "remove" }[state.asr.state] ?? "cancel"));
 on("language", "change", () => save({ language: $("language").value }));
 on("keyterms", "change", () => save({ keyterms: $("keyterms").value.split("\n").map((x) => x.trim()).filter(Boolean) }));
 on("add", "click", () => save({ watched: [...state.settings.watched, { name: $("add-app").value, calls_only: true }] }));
@@ -445,6 +465,7 @@ async function refresh() {
   if (view === "session") await drawSession();
 }
 listen("changed", run(refresh));
+listen("asr", (e) => { state.asr = e.payload; if (view === "settings") drawAsr(); });
 listen("problem", (e) => problem(e.payload));
 listen("mouse", (e) => onMouse(e.payload.inside));
 listen("open", () => { setOpen(true); $("text").focus(); }); // desde la bandeja o al volver a abrirla
@@ -469,6 +490,6 @@ run(async () => {
   await refresh();
   setInterval(() => pollApps().catch(console.error), 3000);
   setOpen(true); // al arrancar se asoma un momento, para saber dónde quedó
-  if (state.has_key) hide(3000);
+  if (state.asr.ready) hide(3000);
   else await toggleSettings();
 })();

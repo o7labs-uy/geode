@@ -1,0 +1,4 @@
+# El motor de transcripción (sherpa-onnx) viene compilado con el runtime de C estático:
+# todo lo demás tiene que usar el mismo, o el enlazado mezcla dos.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]
