@@ -120,11 +120,11 @@
   h2 { font-family: var(--f-display); font-weight: 800; font-size: clamp(32px, 4vw, 46px); line-height: 1.05; letter-spacing: -.025em; margin: 10px 0 14px; text-wrap: balance; }
   .sec-head p { color: var(--muted); margin: 0; font-size: 18px; }
 
-  .layers { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; align-items: center; }
-  .geode { display: block; width: 138%; max-width: none; height: auto; margin-left: -42%; }
-  #como-funciona { overflow: clip; }
-  .layers .sec-head { margin-bottom: 36px; }
-  .steps { display: grid; gap: 26px; }
+  .layers { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: start; }
+  .layers .sec-head { margin: 0; }
+  .steps { display: grid; }
+  .step { border-top: 1px solid var(--line); padding-block: 22px; }
+  .step:first-child { border-top: 0; padding-top: 12px; }
   .step { display: grid; gap: 6px; align-content: start; }
   .step h3 { font-family: var(--f-display); font-size: 22px; font-weight: 600; margin: 0; letter-spacing: -.01em; }
   .step p { margin: 0; color: var(--muted); }
@@ -222,7 +222,6 @@
   @media (max-width: 900px) {
     .hero, .adv, .dl, .show, .duo, .layers { grid-template-columns: minmax(0, 1fr); gap: 36px; }
     .all { grid-template-columns: minmax(0, 1fr); }
-    .geode { width: 100%; max-width: 420px; margin: -24px auto; }
     .nav-links a:not(.btn) { display: none; }
     .dl { padding: 28px 22px; }
     section.band { padding-block: 64px; }
@@ -304,8 +303,6 @@
 
   <section id="como-funciona" class="band">
     <div class="wrap layers">
-      <img class="geode" src="logo.svg" alt="" width="1024" height="1024" loading="lazy">
-      <div>
       <div class="sec-head">
         <h2>Cada versión queda guardada, como las capas de una geoda.</h2>
         <p>No tenés que aprender nada nuevo. Escribís como en cualquier editor y Geode se encarga de recordar.</p>
@@ -323,7 +320,6 @@
           <h3>Volvés cuando quieras</h3>
           <p>La línea de tiempo te muestra tus notas tal como estaban. Si algo te sirve, lo traés al presente sin borrar lo de hoy.</p>
         </div>
-      </div>
       </div>
     </div>
   </section>
