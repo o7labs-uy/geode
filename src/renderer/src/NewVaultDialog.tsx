@@ -73,6 +73,15 @@ export function NewVaultDialog({
     void window.geode.vault.defaultLocation().then((d) => setLocation((cur) => cur ?? d))
   }, [])
 
+  // En la ventana y no en el diálogo: tiene que andar aunque no haya nada enfocado.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
   // Elige la ubicación (no crea nada): el cuaderno se crea recién con "Crear y abrir".
   const chooseLocation = async (): Promise<void> => {
     try {
@@ -148,7 +157,7 @@ export function NewVaultDialog({
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal newvault-modal" onClick={(e) => e.stopPropagation()}>
+      <div className="modal newvault-modal" role="dialog" aria-modal="true" aria-label={t('Nuevo cuaderno')} onClick={(e) => e.stopPropagation()}>
         <div className="nv-head">
           <h2>{t('Nuevo cuaderno')}</h2>
           <button className="icon-btn" onClick={onClose} aria-label={t('Cerrar')}>
@@ -156,22 +165,23 @@ export function NewVaultDialog({
           </button>
         </div>
 
-        <div className="nv-tabs">
-          <button className={mode === 'local' ? 'active' : ''} onClick={() => setMode('local')}>
+        <div className="nv-tabs" role="group" aria-label={t('Nuevo cuaderno')}>
+          <button aria-pressed={mode === 'local'} onClick={() => setMode('local')}>
             <HardDrive size={14} /> {t('En este equipo')}
           </button>
-          <button className={mode === 'clone' ? 'active' : ''} onClick={() => setMode('clone')}>
-            <CloudDownload size={14} /> {t('Traer uno respaldado')}
+          <button aria-pressed={mode === 'clone'} onClick={() => setMode('clone')}>
+            <CloudDownload size={14} /> {t('Traer de la nube')}
           </button>
-          <button className={mode === 'create' ? 'active' : ''} onClick={() => setMode('create')}>
-            <Cloud size={14} /> {t('Crear cuaderno respaldado')}
+          <button aria-pressed={mode === 'create'} onClick={() => setMode('create')}>
+            <Cloud size={14} /> {t('Crear en la nube')}
           </button>
         </div>
 
         {mode === 'local' ? (
-          <div className="nv-body">
-            <label className="nv-label">{t('Nombre del cuaderno')}</label>
+          <div className="nv-body nv-pane">
+            <label className="nv-label" htmlFor="nv-name">{t('Nombre del cuaderno')}</label>
             <input
+              id="nv-name"
               className="nv-input"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -181,7 +191,7 @@ export function NewVaultDialog({
               placeholder={t('mi-cuaderno')}
               autoFocus
             />
-            <label className="nv-label">{t('Ubicación')}</label>
+            <span className="nv-label">{t('Ubicación')}</span>
             <div className="nv-location">
               <span className="nv-location-path" title={location ?? ''}>
                 {location ? joinPath(location, name.trim() || t('Cuaderno')) : '…'}
@@ -190,38 +200,41 @@ export function NewVaultDialog({
                 <FolderCog size={14} /> {t('Cambiar…')}
               </button>
             </div>
+            <p className="hint">
+              {t('Todo su historial queda en tu equipo. No hace falta ninguna cuenta: podés respaldarlo en la nube cuando quieras.')}
+            </p>
             <div className="nv-actions">
               <button onClick={onClose}>{t('Cancelar')}</button>
               <button className="primary" disabled={busy || !location} onClick={() => void doCreateLocal()}>
                 {busy ? <RefreshCw size={14} className="spin" /> : <Plus size={14} />} {t('Crear y abrir')}
               </button>
             </div>
-            <p className="hint">
-              {t('Todo su historial queda en tu equipo. No hace falta ninguna cuenta: podés respaldarlo en la nube cuando quieras.')}
-            </p>
           </div>
         ) : !connected ? (
-          <div className="nv-connect">
-            <p className="modal-sub">
-              {t('Para respaldar o traer cuadernos de la nube, conectá tu cuenta.')}
-            </p>
-            {device ? (
-              <div className="nv-device">
-                <p>
-                  {t('Escribí este código en la página que se abrió:')}
-                  <b className="nv-code"> {device.userCode}</b>
-                </p>
-                <p className="hint">{t('Esperando autorización…')}</p>
-              </div>
-            ) : (
-              <button className="primary" disabled={connecting} onClick={() => void connect()}>
-                {connecting ? <RefreshCw size={14} className="spin" /> : <Cloud size={14} />}{' '}
-                {t('Conectar mi cuenta')}
-              </button>
-            )}
+          <div className="nv-body nv-pane">
+            <div className="nv-connect">
+              <Cloud size={28} strokeWidth={1.5} />
+              {device ? (
+                <>
+                  <p>{t('Escribí este código en la página que se abrió:')}</p>
+                  <b className="nv-code">{device.userCode}</b>
+                  <p className="hint">{t('Esperando autorización…')}</p>
+                </>
+              ) : (
+                <p>{t('Para respaldar o traer cuadernos de la nube, conectá tu cuenta.')}</p>
+              )}
+            </div>
+            <div className="nv-actions">
+              <button onClick={onClose}>{t('Cancelar')}</button>
+              {!device && (
+                <button className="primary" disabled={connecting} onClick={() => void connect()}>
+                  {connecting && <RefreshCw size={14} className="spin" />} {t('Conectar mi cuenta')}
+                </button>
+              )}
+            </div>
           </div>
         ) : mode === 'clone' ? (
-          <div className="nv-body">
+          <div className="nv-body nv-pane">
             {!repos ? (
               <p className="plugin-empty">{t('Buscando tus cuadernos respaldados…')}</p>
             ) : repos.length === 0 ? (
@@ -250,18 +263,19 @@ export function NewVaultDialog({
                 ))}
               </ul>
             )}
+            <p className="hint">{t('Vas a elegir una carpeta vacía en tu equipo donde guardar la copia.')}</p>
             <div className="nv-actions">
               <button onClick={onClose}>{t('Cancelar')}</button>
               <button className="primary" disabled={!selected || busy} onClick={() => void doClone()}>
                 {busy ? <RefreshCw size={14} className="spin" /> : <CloudDownload size={14} />} {t('Traer y abrir')}
               </button>
             </div>
-            <p className="hint">{t('Vas a elegir una carpeta vacía en tu equipo donde guardar la copia.')}</p>
           </div>
         ) : (
-          <div className="nv-body">
-            <label className="nv-label">{t('Nombre del cuaderno')}</label>
+          <div className="nv-body nv-pane">
+            <label className="nv-label" htmlFor="nv-name">{t('Nombre del cuaderno')}</label>
             <input
+              id="nv-name"
               className="nv-input"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -276,7 +290,7 @@ export function NewVaultDialog({
               />
               {t('Privado (solo vos lo ves)')}
             </label>
-            <label className="nv-label">{t('Ubicación')}</label>
+            <span className="nv-label">{t('Ubicación')}</span>
             <div className="nv-location">
               <span className="nv-location-path" title={location ?? ''}>
                 {location ? joinPath(location, name.trim() || t('Cuaderno')) : '…'}

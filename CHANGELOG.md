@@ -4,6 +4,15 @@ Todos los cambios relevantes de Geode se documentan en este archivo.
 
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+### Cambiado
+- **Bandeja** y **Cuadernos** pasan a la barra de iconos de la izquierda: Bandeja arriba, junto a Notas, y Cuadernos abajo, sobre Ajustes. Cada una ocupa toda la barra lateral, y el icono de la bandeja muestra cuántos archivos esperan. Dentro de Bandeja, la configuración de la carpeta y los archivos van en secciones separadas que se pliegan. La carpeta de la bandeja ya no se repite en el Explorador.
+- Las secciones de la barra lateral arrancan **cerradas**, salvo el Explorador y los archivos de la bandeja. Las que ya abriste o cerraste quedan como las dejaste.
+- Las **carpetas** del Explorador arrancan cerradas, y Geode recuerda las que dejaste abiertas en cada cuaderno.
+- El diálogo **Nuevo cuaderno** es más prolijo: las tres opciones van en un solo selector y ya no cambia de tamaño al pasar de una a otra. Se cierra con Escape.
+- **La ayuda la da el agente**: preguntale cómo se hace algo en Geode y te explica los pasos, con tus atajos. Ajustes → Ayuda lo cuenta y tiene el tour de la ventana, que antes era el botón de ayuda.
+
 ## [2.0.0] - 2026-12-30
 
 Geode pasa de Electron a **Tauri y Rust**. Es la misma app y los mismos cuadernos, y suma la transcripción de llamadas. La versión Electron queda discontinuada, en la rama `electron`.

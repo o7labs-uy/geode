@@ -40,6 +40,13 @@ describe('i18n', () => {
     expect(missing).toEqual([])
   })
 
+  it('la guía del agente nombra botones que existen y tienen traducción', () => {
+    const help = readFileSync('src-tauri/src/prompts/help.txt', 'utf8')
+    const names = [...help.matchAll(/«([^»]+)»/g)].map((m) => m[1])
+    expect(names.length).toBeGreaterThan(20)
+    expect(names.filter((n) => !(n in en))).toEqual([])
+  })
+
   it('las traducciones conservan las mismas {variables}', () => {
     const bad = Object.entries(en)
       .filter(([k, v]) => vars(k).join() !== vars(v).join())

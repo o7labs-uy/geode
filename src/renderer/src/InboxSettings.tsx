@@ -6,7 +6,7 @@ import { t } from '@shared/i18n'
 import { friendlyAiError } from './ai/friendlyError'
 
 /** Campo de carpeta: se escribe (o se elige de las que hay) y se confirma con el botón o Enter. */
-function FolderField({ id, label, value, folders, onSave }: {
+export function FolderField({ id, label, value, folders, onSave }: {
   id: string
   label: string
   value: string

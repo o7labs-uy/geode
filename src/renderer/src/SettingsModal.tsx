@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { JSX } from 'react'
-import { Check, RefreshCw, Cloud, Sparkles, Puzzle, FolderOpen, AlertTriangle, Clock, SlidersHorizontal, Monitor, Sun, Moon, Mic, KeyRound, Terminal, Copy, Keyboard, Brain, Languages, Inbox } from 'lucide-react'
+import { Check, RefreshCw, Cloud, Sparkles, Puzzle, FolderOpen, AlertTriangle, Clock, SlidersHorizontal, Monitor, Sun, Moon, Mic, KeyRound, Terminal, Copy, Keyboard, Brain, Languages, Inbox, HelpCircle, Bot } from 'lucide-react'
 import type {
   AiCliStatus,
   CliEngine,
@@ -28,11 +28,15 @@ interface SettingsModalProps {
   /** Sección con la que se abre. */
   initialSection?: Section
   onClose: () => void
+  /** Cierra los ajustes y arranca el recorrido guiado. */
+  onShowTour: () => void
+  /** Cierra los ajustes y abre el agente, con la pregunta ya escrita si viene. */
+  onAskAgent: (question?: string) => void
   onConfigChange: (config: AiConfig) => void
 }
 
 /** Secciones del panel de ajustes (aside izquierdo). */
-export type Section = 'general' | 'inbox' | 'shortcuts' | 'ai' | 'mcp' | 'github' | 'plugins' | 'snapshots'
+export type Section = 'general' | 'inbox' | 'shortcuts' | 'ai' | 'mcp' | 'github' | 'plugins' | 'snapshots' | 'help'
 
 /** USD por token → texto "$X/M" (por millón de tokens), o "gratis"/"—". */
 function perMillion(perToken: string | null): string {
@@ -45,7 +49,7 @@ function perMillion(perToken: string | null): string {
 }
 
 /** Ajustes de IA: API key de OpenRouter, modelo (con precios) y activación. */
-export function SettingsModal({ initialSection = 'ai', onClose, onConfigChange }: SettingsModalProps): JSX.Element {
+export function SettingsModal({ initialSection = 'ai', onClose, onShowTour, onAskAgent, onConfigChange }: SettingsModalProps): JSX.Element {
   const [section, setSection] = useState<Section>(initialSection)
   const [themePref, setThemePrefState] = useState<ThemePref>(getThemePref)
   const [langPref, setLangPref] = useState<LocalePref>('system')
@@ -327,10 +331,34 @@ export function SettingsModal({ initialSection = 'ai', onClose, onConfigChange }
             <button className={section === 'plugins' ? 'active' : ''} onClick={() => setSection('plugins')}>
               <Puzzle size={15} /> {t('Plugins')}
             </button>
+            <button className={section === 'help' ? 'active' : ''} onClick={() => setSection('help')}>
+              <HelpCircle size={15} /> {t('Ayuda')}
+            </button>
           </nav>
 
           <div className="settings-content">
             {section === 'inbox' && <InboxSettings />}
+
+            {section === 'help' && (
+              <section className="settings-section">
+                <h2><HelpCircle size={18} /> {t('Ayuda')}</h2>
+                <p className="modal-sub">
+                  {t('La ayuda de Geode es el agente: preguntale cómo se hace algo y te explica los pasos. Está en el icono del robot, a la izquierda, o con {key}.', { key: labelOf('agent', shortcuts.bindings) })}
+                </p>
+                <div className="help-actions">
+                  <button className="primary" onClick={() => onAskAgent()}><Bot size={14} /> {t('Preguntarle al agente')}</button>
+                  {[t('¿Cómo recupero algo que borré?'), t('¿Cómo respaldo mis notas en la nube?'), t('¿Cómo funciona la bandeja?')].map((q) => (
+                    <button key={q} onClick={() => onAskAgent(q)}>{q}</button>
+                  ))}
+                </div>
+
+                <div className="field-label">{t('Tour')}</div>
+                <p className="hint">{t('Un recorrido corto por las partes de la ventana.')}</p>
+                <div className="key-row">
+                  <button onClick={onShowTour}>{t('Ver el tour')}</button>
+                </div>
+              </section>
+            )}
 
             {section === 'general' && (
               <section className="settings-section">

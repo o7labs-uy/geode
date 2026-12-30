@@ -147,7 +147,7 @@ export const app: Record<string, string> = {
   'Abrir vista previa al lado (en vivo)': 'Open preview to the side (live)',
   'Dividir editor a la derecha': 'Split editor right',
   'Dividir editor abajo': 'Split editor down',
-  'Ver el recorrido guiado': 'Take the guided tour',
+  'Ver el tour': 'Take the tour',
   'Alternar árbol de versiones': 'Toggle version tree',
   'Crear rama desde la versión actual': 'Create branch from the current version',
   'Integrar rama a su base': 'Merge branch into its base',
