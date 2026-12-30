@@ -4,6 +4,7 @@ import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } 
 import type { Backlink, SearchResult, TreeNode, VaultInfo } from '@shared/ipc'
 import { ATTACHMENTS_DIR, MAX_ATTACHMENT_BYTES, extOf, isAttachmentPath, isImagePath } from '@shared/attachments'
 import { extractTags, tagMatches } from '@shared/obsidian'
+import { extractTasks, type NoteTask } from '@shared/tasks'
 import { baseName, displayName, isNotePath, parseWikilinks, resolveLink, rewriteLinks, lineOf } from '@shared/links'
 import { foldQuery, searchText } from '@shared/search'
 import { matchesFilters, parseQuery, propertyLine } from '@shared/query'
@@ -401,6 +402,14 @@ export class VaultService {
     }
     results.sort((a, b) => b.matches.length - a.matches.length || a.path.localeCompare(b.path))
     return results.slice(0, maxFiles)
+  }
+
+  /** Tareas sin marcar de todas las notas. Las plantillas no cuentan: sus casillas son el molde. */
+  async tasks(): Promise<NoteTask[]> {
+    const texts = await this.readAllNotes((await this.listFiles()).filter((p) => !/^plantillas\//i.test(p)))
+    return [...texts].flatMap(([path, text]) =>
+      extractTasks(text).filter((x) => !x.done).map((x) => ({ ...x, path }))
+    )
   }
 
   /** Todas las etiquetas de la bóveda con cuántas notas las usan, de más a menos usadas. */

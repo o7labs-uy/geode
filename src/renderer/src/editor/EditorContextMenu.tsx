@@ -3,8 +3,10 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import type { JSX } from 'react'
 import { createPortal } from 'react-dom'
 import type { EditorView } from '@codemirror/view'
-import { ClipboardPaste, Copy, FilePlus2, Scissors, TextSelect } from 'lucide-react'
+import { BookPlus, ClipboardPaste, Copy, FilePlus2, History, Scissors, TextSelect } from 'lucide-react'
 import { linkTargetFromSelection } from '@shared/links'
+import type { SpellSuggestion } from '@shared/ipc'
+import type { ScopeKind } from '@shared/rewind'
 import { IS_MAC } from '../shortcuts'
 
 /** Posición (en pantalla) donde se abrió el menú contextual del editor. */
@@ -41,9 +43,13 @@ export function linkSelection(view: EditorView): string | null {
 interface EditorContextMenuProps {
   view: EditorView
   at: EditorMenuAt
+  /** Palabra mal escrita bajo el clic, si la hay. */
+  spell: SpellSuggestion | null
   onClose: () => void
   /** Crea la nota destino del enlace recién insertado (si la app lo permite). */
   onCreateLinkedNote?: (target: string) => void
+  /** Volver atrás la parte donde se hizo clic (línea 0-based). */
+  onRewind?: (kind: ScopeKind, line: number) => void
 }
 
 const MOD = IS_MAC ? '⌘' : 'Ctrl+'
@@ -53,12 +59,13 @@ const MOD = IS_MAC ? '⌘' : 'Ctrl+'
  * y las acciones clásicas (cortar, copiar, pegar, seleccionar todo). Usa el
  * portapapeles del sistema vía `navigator.clipboard`.
  */
-export function EditorContextMenu({ view, at, onClose, onCreateLinkedNote }: EditorContextMenuProps): JSX.Element {
+export function EditorContextMenu({ view, at, spell, onClose, onCreateLinkedNote, onRewind }: EditorContextMenuProps): JSX.Element {
   const menuRef = useRef<HTMLUListElement>(null)
   const [pos, setPos] = useState(at)
   const readOnly = view.state.readOnly
   const { from, to } = view.state.selection.main
   const selection = view.state.sliceDoc(from, to)
+  const line = view.state.doc.lineAt(from).number - 1
   const hasSel = from !== to
   const canLink = !readOnly && !!onCreateLinkedNote && linkTargetFromSelection(selection) !== ''
 
@@ -70,7 +77,7 @@ export function EditorContextMenu({ view, at, onClose, onCreateLinkedNote }: Edi
     const x = Math.max(4, Math.min(at.x, window.innerWidth - r.width - 4))
     const y = Math.max(4, Math.min(at.y, window.innerHeight - r.height - 4))
     if (x !== at.x || y !== at.y) setPos({ x, y })
-  }, [at])
+  }, [at, spell])
 
   // Escape cierra el menú.
   useLayoutEffect(() => {
@@ -125,6 +132,20 @@ export function EditorContextMenu({ view, at, onClose, onCreateLinkedNote }: Edi
     view.dispatch({ selection: { anchor: 0, head: view.state.doc.length } })
   }
 
+  /** Cambia la palabra mal escrita que está bajo el cursor. */
+  const correct = (word: string, fix: string): void => {
+    const line = view.state.doc.lineAt(from)
+    let i = line.text.indexOf(word)
+    while (i !== -1 && line.from + i + word.length < from) i = line.text.indexOf(word, i + 1)
+    if (i === -1 || line.from + i > from) return
+    const start = line.from + i
+    view.dispatch({
+      changes: { from: start, to: start + word.length, insert: fix },
+      selection: { anchor: start + fix.length },
+      userEvent: 'input'
+    })
+  }
+
   const createLinked = (): void => {
     const target = linkSelection(view)
     if (target) onCreateLinkedNote?.(target)
@@ -172,6 +193,16 @@ export function EditorContextMenu({ view, at, onClose, onCreateLinkedNote }: Edi
         // Evita que el editor pierda la selección al clickear en el menú.
         onMouseDown={(e) => e.preventDefault()}
       >
+        {!readOnly && spell && (
+          <>
+            {spell.suggestions.slice(0, 5).map((s) => (
+              <li key={s} className="ctx-spell" onClick={act(() => correct(spell.word, s))}>{s}</li>
+            ))}
+            {spell.suggestions.length === 0 && <li className="ctx-disabled" aria-disabled>{t('Sin sugerencias')}</li>}
+            {item(t('Agregar al diccionario'), <BookPlus size={14} />, () => window.geode.spell.addWord(spell.word), true)}
+            <li className="ctx-sep" />
+          </>
+        )}
         {!readOnly && (
           <>
             {item(
@@ -192,6 +223,13 @@ export function EditorContextMenu({ view, at, onClose, onCreateLinkedNote }: Edi
         {!readOnly && item(t('Pegar'), <ClipboardPaste size={14} />, paste, true, `${MOD}V`)}
         <li className="ctx-sep" />
         {item(t('Seleccionar todo'), <TextSelect size={14} />, selectAll, view.state.doc.length > 0, `${MOD}A`)}
+        {!readOnly && onRewind && (
+          <>
+            <li className="ctx-sep" />
+            {item(t('Volver atrás este fragmento'), <History size={14} />, () => onRewind('block', line), true)}
+            {item(t('Volver atrás esta sección'), <History size={14} />, () => onRewind('section', line), true)}
+          </>
+        )}
       </ul>
     </div>,
     document.body

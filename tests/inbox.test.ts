@@ -14,10 +14,12 @@ import {
   parseProposal,
   previewOf,
   resumeInbox,
+  seedInbox,
   setInboxConfig,
   suggestProject
 } from '../src/main/services/inbox'
 import { VaultService } from '../src/main/services/vault'
+import { setLocale } from '../src/shared/i18n'
 
 vi.mock('electron', () => ({ dialog: {} }))
 
@@ -116,6 +118,31 @@ describe('suggestProject', () => {
       expect(await suggest(`{"proyecto":${no}}`), no).toBeNull()
     }
     for (const bad of ['', 'App', '{}', '{"proyecto":"App"']) await expect(suggest(bad), bad).rejects.toThrow('no se pudo leer')
+  })
+})
+
+describe('seedInbox', () => {
+  it('un cuaderno nuevo nace con su bandeja creada y elegida, en el idioma de la app', async () => {
+    const base = await mkdtemp(join(tmpdir(), 'geode-seed-'))
+    try {
+      for (const [locale, name] of [['es', 'Bandeja'], ['en', 'Inbox']] as const) {
+        setLocale(locale)
+        const vault = new VaultService()
+        const { root } = await vault.createLocal(locale, base)
+        const git = new GitService()
+        await git.ensureRepo(root)
+        await seedInbox(root)
+        expect(await git.commit(root, 'Primera versión')).not.toBeNull()
+        expect(await git.pendingChanges(root)).toEqual([])
+        await vault.setRoot(root)
+        setLocale('es') // cambiar de idioma no cambia de bandeja
+        expect((await getInboxConfig(vault)).inbox).toBe(name)
+        expect((await stat(join(root, name))).isDirectory()).toBe(true)
+      }
+    } finally {
+      setLocale('es')
+      await rm(base, { recursive: true, force: true })
+    }
   })
 })
 

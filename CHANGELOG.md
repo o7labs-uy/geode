@@ -11,7 +11,15 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - **Mover a otro cuaderno**: clic derecho en una nota o carpeta para llevarla a otro cuaderno, existente o nuevo, con su historial y las imágenes que usa. Un cuaderno nuevo se puede respaldar en GitHub en el mismo paso.
 - **Bandeja de entrada**: lo que otros programas dejen en la carpeta "Bandeja" aparece abajo de la barra lateral, junto a Cuadernos; desde ahí se abre la carpeta con un clic. Vos decidís cómo tratar cada archivo: moverlo entero a una carpeta (la IA sugiere el proyecto) o, si es una transcripción, separarlo en una nota por proyecto, con el original guardado una sola vez en "Transcripciones". Lo dudoso no se adivina. La IA no se usa hasta que elegís. En Ajustes → Bandeja se puede activar que se ordene sin preguntar.
 
+- **Volver atrás una parte de la nota**: al pasar el mouse por un título, un párrafo o una lista que cambió, un reloj en el margen muestra sus versiones anteriores y trae la que elijas sin tocar el resto. También con clic derecho y, para la nota entera, desde el reloj de la barra de pestañas. Antes de cambiar algo se guarda una versión de lo actual.
+- **Buscar y reemplazar en la nota** (Ctrl+F, o Ctrl+H).
+- **Corrector ortográfico** en español e inglés: subraya los errores y el clic derecho propone correcciones o agrega la palabra al diccionario. Se apaga en Ajustes → General.
+- **Tareas**: las casillas `- [ ]` se marcan con un clic en la vista previa (o Ctrl+clic en el editor), y la sección Tareas de la barra lateral junta las pendientes de todo el cuaderno.
+- **Geode reabre lo que tenías abierto**: pestañas, paneles y vistas previas, por cuaderno.
+- **Actualizaciones automáticas** en Windows y Linux (AppImage): la versión nueva se descarga sola y se instala al reiniciar. En macOS avisa y abre la página de descarga.
+
 ### Corregido
+- El primer clic en una nota podía perderse justo al abrir un cuaderno sin notas abiertas.
 - Los archivos de la bandeja se pueden eliminar desde su propia lista (con el botón o la tecla Supr).
 - Eliminar una nota o carpeta guarda antes una versión de lo que tenía sin versionar: un archivo recién llegado ya no se pierde al borrarlo.
 

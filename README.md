@@ -58,6 +58,7 @@ Geode es una app de escritorio para tomar notas en **Markdown**, en archivos com
 
 ### Historial sin miedo
 - **Línea de tiempo** de toda la bóveda: viajá al pasado en modo lectura y traé cualquier versión con «Volver aquí».
+- **Volver atrás una sola parte**: un título, un párrafo o una lista, sin tocar el resto de la nota.
 - **Guardado automático** y versiones con nombre (Ctrl+S). La IA, si la activás, describe qué cambió.
 - **Diferencias legibles**: qué se agregó y qué se quitó, en palabras.
 - **Instantáneas de seguridad** antes de cualquier operación que reescriba notas.
@@ -76,6 +77,7 @@ Geode es una app de escritorio para tomar notas en **Markdown**, en archivos com
 ### Pensar en red
 - **Enlaces `[[wiki]]`** con autocompletado y **enlaces entrantes**.
 - Al **renombrar o mover** una nota, los enlaces se actualizan en toda la bóveda.
+- **Tareas** `- [ ]` que se marcan con un clic, con todas las pendientes del cuaderno en la barra lateral.
 - **#etiquetas** (anidadas, como `#trabajo/urgente`) y **propiedades** editables sin ver YAML.
 - **Búsqueda de texto completo** sin tildes ni mayúsculas (Ctrl+Shift+F).
 - **Notas diarias** (Ctrl+Shift+D) y **plantillas**.
@@ -171,6 +173,7 @@ npm run dev
 | `Ctrl+S` | Guardar una versión con nombre |
 | `Ctrl+P` | Paleta de comandos |
 | `Ctrl+O` | Abrir una nota por su nombre |
+| `Ctrl+F` / `Ctrl+H` | Buscar y reemplazar en la nota |
 | `Ctrl+Shift+F` | Buscar en todas las notas (`#etiqueta`, `estado:pendiente`, `fecha:>2026-01-01`) |
 | `Ctrl+Shift+A` | Preguntarle al agente |
 | `Ctrl+Shift+D` | Abrir la nota de hoy |

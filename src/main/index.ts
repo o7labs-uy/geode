@@ -25,7 +25,8 @@ import {
   type TourSnapshot,
   type LanguageInfo,
   type TourState,
-  type ShortcutsState
+  type ShortcutsState,
+  type SpellSuggestion
 } from '@shared/ipc'
 
 // Ícono de la app (ventana + barra de tareas). Usamos el PNG porque nativeImage
@@ -103,8 +104,9 @@ import {
   pushedForVault,
   withPushedForVault
 } from './services/settings'
-import { moveInInboxConfig } from './services/inbox'
+import { moveInInboxConfig, seedInbox } from './services/inbox'
 import { setupInbox } from './inboxWatcher'
+import { RELEASES_URL, checkForUpdates, installUpdate, setupUpdater, updateState } from './updater'
 import { displayName } from '@shared/links'
 import { listPlugins, openPluginsDir, readPluginSource } from './services/plugins'
 import { VAULT_SCHEME, mimeFor } from '@shared/attachments'
@@ -600,6 +602,19 @@ function createWindow(): void {
   mainWindow.on('maximize', emitMaxState)
   mainWindow.on('unmaximize', emitMaxState)
 
+  // Corrector: español e inglés a la vez (una palabra vale si está en alguno).
+  // macOS usa el del sistema y elige el idioma solo.
+  const { session } = mainWindow.webContents
+  if (process.platform !== 'darwin') {
+    session.setSpellCheckerLanguages(['es', 'en-US'].filter((l) => session.availableSpellCheckerLanguages.includes(l)))
+  }
+  // El menú contextual lo dibuja el editor; acá sólo se le pasan las sugerencias.
+  mainWindow.webContents.on('context-menu', (_e, p) => {
+    if (!p.misspelledWord) return
+    const info: SpellSuggestion = { word: p.misspelledWord, suggestions: p.dictionarySuggestions }
+    mainWindow.webContents.send(IPC.spellContext, info)
+  })
+
   // Los links externos abren en el navegador del sistema, no en la app.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     void shell.openExternal(url)
@@ -670,6 +685,22 @@ function registerIpcHandlers(): void {
     nodeVersion: process.versions.node,
     platform: process.platform
   }))
+
+  ipcMain.handle(IPC.spellAddWord, (e, word: unknown): void => {
+    if (typeof word === 'string' && word) e.sender.session.addWordToSpellCheckerDictionary(word)
+  })
+
+  ipcMain.handle(IPC.updateGet, () => updateState())
+  ipcMain.handle(IPC.updateCheck, () => checkForUpdates())
+  ipcMain.handle(IPC.updateInstall, async (): Promise<void> => {
+    if (updateState().status === 'available') return void shell.openExternal(RELEASES_URL)
+    if (updateState().status !== 'ready') return
+    // Primero la versión de seguridad: el instalador cierra la app sin esperar al
+    // before-quit, así que se guarda acá y se deja pasar el cierre.
+    await snapshotIfChanged('actualización', false, { awaitPush: false })
+    quitting = true
+    installUpdate()
+  })
 
   ipcMain.handle(IPC.vaultOpen, async (): Promise<VaultInfo | null> => {
     const info = await vault.openDialog()
@@ -820,6 +851,7 @@ function registerIpcHandlers(): void {
       let repo: GithubRepoInfo
       try {
         await gitService.ensureRepo(root) // init repo local (rama main)
+        await seedInbox(root)
         await gitService.commit(root, t('Primera versión'))
         repo = await createRepo(token, name, isPrivate) // crea el repo en GitHub
         await gitService.setRemote(root, repo.cloneUrl) // destino REAL de push: origin per-vault (CR-01)
@@ -866,6 +898,7 @@ function registerIpcHandlers(): void {
         // `.catch` para no enmascararlo, y el catch externo mantiene el mensaje humano).
         try {
           await gitService.ensureRepo(root) // git init (rama main), idempotente
+          await seedInbox(root)
           await gitService.commit(root, t('Primera versión')) // primer commit racy-safe del seed
         } catch (e) {
           await vault.discard(root).catch(() => {})
@@ -957,6 +990,7 @@ function registerIpcHandlers(): void {
     vault.saveAttachment(String(name ?? ''), new Uint8Array(data), typeof notePath === 'string' ? notePath : null)
   )
   ipcMain.handle(IPC.vaultTags, () => vault.tags())
+  ipcMain.handle(IPC.vaultTasks, () => vault.tasks())
   ipcMain.handle(IPC.vaultObsidianConfig, () => vault.obsidianConfig())
   ipcMain.handle(IPC.vaultBookmarksGet, () => vault.getBookmarks())
   ipcMain.handle(IPC.vaultBookmarksSet, (_e, paths: unknown) => vault.setBookmarks(paths))
@@ -1033,6 +1067,9 @@ function registerIpcHandlers(): void {
   )
   ipcMain.handle(IPC.gitNoteHistory, (_e, path: string) =>
     gitService.noteHistory(requireRoot(), path)
+  )
+  ipcMain.handle(IPC.gitNoteVersions, (_e, path: string) =>
+    gitService.noteVersions(requireRoot(), path)
   )
   ipcMain.handle(IPC.gitReadNoteAt, (_e, oid: string, path: string) =>
     gitService.readAtOrNull(requireRoot(), oid, path)
@@ -1663,6 +1700,9 @@ app.whenReady().then(async () => {
   await restoreLastVault()
   createWindow()
   startExternalChangeWatcher()
+  setupUpdater((s) => {
+    for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send(IPC.updateChanged, s)
+  })
   setupInbox({
     vault,
     git: gitService,

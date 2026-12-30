@@ -8,6 +8,7 @@
 
 import type { SearchMatch } from './search'
 import type { ShortcutId, ShortcutMap } from './shortcuts'
+import type { NoteTask } from './tasks'
 
 export type { SearchMatch } from './search'
 
@@ -46,6 +47,13 @@ export const IPC = {
   vaultUpdateLinks: 'geode:vault-update-links',
   vaultSaveAttachment: 'geode:vault-save-attachment',
   vaultTags: 'geode:vault-tags',
+  vaultTasks: 'geode:vault-tasks',
+  spellContext: 'geode:spell-context',
+  spellAddWord: 'geode:spell-add-word',
+  updateGet: 'geode:update-get',
+  updateCheck: 'geode:update-check',
+  updateInstall: 'geode:update-install',
+  updateChanged: 'geode:update-changed',
   vaultBookmarksGet: 'geode:vault-bookmarks-get',
   vaultBookmarksSet: 'geode:vault-bookmarks-set',
   vaultObsidianConfig: 'geode:vault-obsidian-config',
@@ -76,6 +84,7 @@ export const IPC = {
   gitDeleteBranch: 'geode:git-delete-branch',
   gitNoteHistory: 'geode:git-note-history',
   gitReadNoteAt: 'geode:git-read-note-at',
+  gitNoteVersions: 'geode:git-note-versions',
   gitTreeAt: 'geode:git-tree-at',
   gitRestoreTree: 'geode:git-restore-tree',
   gitChangedFiles: 'geode:git-changed-files',
@@ -291,6 +300,8 @@ export interface VaultApi {
   saveAttachment(name: string, data: Uint8Array, notePath?: string | null): Promise<string>
   /** Etiquetas (`#tag` y propiedad `tags`) con cuántas notas las usan. */
   tags(): Promise<{ tag: string; count: number }[]>
+  /** Tareas sin marcar (`- [ ]`) de todas las notas, en orden de nota y línea. */
+  tasks(): Promise<NoteTask[]>
   /** Configuración de Obsidian de la bóveda abierta (si lo es). */
   obsidianConfig(): Promise<ObsidianConfig>
   /** Notas marcadas como favoritas en esta bóveda (rutas relativas, en orden). */
@@ -366,6 +377,11 @@ export interface NoteVersion {
   author: string
 }
 
+/** Una versión de una nota junto con su texto. */
+export interface NoteVersionText extends NoteVersion {
+  text: string
+}
+
 /** Grafo de commits de todo el vault, para el árbol de versiones. */
 export interface GitGraph {
   /** Commits de todas las ramas, más nuevo primero. */
@@ -423,6 +439,8 @@ export interface GitApi {
   commitDiff(oid: string): Promise<FileDiff[]>
   /** Versiones de una nota: commits donde su contenido cambió (viejo → nuevo). */
   noteHistory(path: string): Promise<NoteVersion[]>
+  /** Igual, pero sólo de la línea actual y con el texto de cada versión (para volver atrás). */
+  noteVersions(path: string): Promise<NoteVersionText[]>
   /** Contenido de una nota tal como estaba en un commit dado. */
   /** Contenido de la nota en ese commit, o null si todavía no existía. */
   readNoteAt(oid: string, path: string): Promise<string | null>
@@ -953,6 +971,35 @@ export interface PluginsApi {
 
 // ── Superficie completa expuesta en window.geode ───────────────────────────
 
+/** Palabra mal escrita bajo el clic derecho, con lo que propone el corrector. */
+export interface SpellSuggestion {
+  word: string
+  suggestions: string[]
+}
+
+export interface SpellApi {
+  /** Avisa en cada clic derecho sobre una palabra mal escrita. Devuelve el unsubscribe. */
+  onContext(cb: (info: SpellSuggestion) => void): () => void
+  /** Agrega una palabra al diccionario personal. */
+  addWord(word: string): Promise<void>
+}
+
+/** Estado de las actualizaciones de la app. */
+export interface UpdateState {
+  /** `available`: hay una nueva pero se baja a mano (macOS). `ready`: descargada, falta reiniciar. */
+  status: 'idle' | 'unsupported' | 'checking' | 'latest' | 'available' | 'downloading' | 'ready' | 'error'
+  /** Versión nueva, si se conoce. */
+  version: string | null
+}
+
+export interface UpdatesApi {
+  get(): Promise<UpdateState>
+  check(): Promise<UpdateState>
+  /** Guarda una versión, instala y reinicia. En macOS abre la página de descarga. */
+  install(): Promise<void>
+  onChange(cb: (state: UpdateState) => void): () => void
+}
+
 export interface GeodeApi {
   /** Sanity check del puente IPC. */
   ping(): Promise<'pong'>
@@ -973,4 +1020,6 @@ export interface GeodeApi {
   plugins: PluginsApi
   dictation: DictationApi
   shortcuts: ShortcutsApi
+  spell: SpellApi
+  updates: UpdatesApi
 }

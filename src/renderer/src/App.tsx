@@ -30,6 +30,7 @@ import {
   Star,
   StarOff,
   FileDown,
+  Download,
   FolderOutput,
   X
 } from 'lucide-react'
@@ -57,6 +58,8 @@ import {
   closeTabInLeaf,
   splitWithTab,
   splitLeaf,
+  restoreLayout,
+  serializeLayout,
   removePathEverywhere,
   keepOnly,
   setSizes,
@@ -96,6 +99,9 @@ import { AgentPanel } from './AgentPanel'
 import { SearchPanel } from './SearchPanel'
 import { BacklinksPanel } from './BacklinksPanel'
 import { TagsPanel } from './TagsPanel'
+import { TasksPanel } from './TasksPanel'
+import { useUpdate } from './UpdateSettings'
+import { toggleTask, type NoteTask } from '@shared/tasks'
 import { NoteSwitcher } from './NoteSwitcher'
 import { BookmarksPanel } from './BookmarksPanel'
 import { PrintView } from './PrintView'
@@ -153,6 +159,7 @@ export function App(): JSX.Element {
   // Estado del flujo de creación del primer cuaderno (idle / creando / error).
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
+  const update = useUpdate()
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null)
   const [tree, setTree] = useState<TreeNode[]>([])
   // Explorador estilo Obsidian: orden A-Z/Z-A y colapsar/expandir todo.
@@ -268,6 +275,8 @@ export function App(): JSX.Element {
   const [obsidianCfg, setObsidianCfg] = useState<ObsidianConfig | null>(null)
   /** Sube con cada guardado: los enlaces entrantes se recalculan (con debounce). */
   const [backlinksKey, setBacklinksKey] = useState(0)
+  /** Tareas pendientes del cuaderno (contador de la sección TAREAS). */
+  const [taskCount, setTaskCount] = useState(0)
   /** Coincidencia a seleccionar cuando termine de cargar la nota (búsqueda/backlinks). */
   const pendingRevealRef = useRef<{ path: string; line: number; col: number; length: number } | null>(null)
 
@@ -934,6 +943,60 @@ export function App(): JSX.Element {
     setActivePaneId(newPaneId)
   }, [])
 
+  /** Pasa a vista previa un panel recién creado: registra su handle al montarse, así que se espera un poco. */
+  const showPreview = useCallback((paneId: string, then?: () => void) => {
+    let tries = 40
+    const turnOn = (): void => {
+      const h = paneHandles.current.get(paneId)
+      if (h) {
+        if (!h.isPreview()) h.togglePreview()
+        then?.()
+      } else if (tries-- > 0) window.setTimeout(turnOn, 25)
+    }
+    window.setTimeout(turnOn, 0)
+  }, [])
+
+  // ── Sesión: qué estaba abierto en cada cuaderno (por dispositivo) ──────────
+  /** Cuaderno cuya sesión ya se restauró; hasta entonces no se guarda nada encima. */
+  const sessionRootRef = useRef<string | null>(null)
+
+  const saveSession = useCallback(() => {
+    const root = sessionRootRef.current
+    if (!root || previewOidRef.current != null) return // los paneles del pasado no son la sesión
+    const previews = new Set([...paneHandles.current].filter(([, h]) => h.isPreview()).map(([id]) => id))
+    try {
+      localStorage.setItem(
+        `geode.session.${root}`,
+        JSON.stringify(serializeLayout(panesRef.current, activePaneIdRef.current, previews))
+      )
+    } catch {
+      // Sin almacenamiento: la próxima vez se abre vacío.
+    }
+  }, [])
+
+  /** Reabre lo que estaba abierto en `root`, sin las notas que ya no existen. */
+  const restoreSession = useCallback((root: string, files: TreeNode[]) => {
+    try {
+      const raw = JSON.parse(localStorage.getItem(`geode.session.${root}`) ?? 'null') as unknown
+      const saved = restoreLayout(raw, new Set(flattenPaths(files)))
+      if (saved) {
+        setPanes(saved.panes)
+        setActivePaneId(saved.activePaneId)
+        saved.previewIds.forEach((id) => showPreview(id))
+      }
+    } catch {
+      // Sesión ilegible: se abre vacío.
+    }
+    sessionRootRef.current = root
+  }, [showPreview])
+
+  useEffect(saveSession, [panes, activePaneId, previewOid, saveSession])
+  // Pasar un panel a vista previa no cambia `panes`: se anota al salir.
+  useEffect(() => {
+    window.addEventListener('beforeunload', saveSession)
+    return () => window.removeEventListener('beforeunload', saveSession)
+  }, [saveSession])
+
   /**
    * Vista previa al lado: divide el panel, muestra la MISMA nota en vista previa
    * a la derecha y deja el foco en el editor (la previa se actualiza en vivo).
@@ -943,17 +1006,8 @@ export function App(): JSX.Element {
     const { tree, newPaneId } = splitLeaf(panesRef.current, paneId, 'row')
     setPanes(tree)
     setActivePaneId(paneId)
-    // El panel nuevo registra su handle al montarse: se espera un poco.
-    let tries = 40
-    const turnOn = (): void => {
-      const h = paneHandles.current.get(newPaneId)
-      if (h) {
-        if (!h.isPreview()) h.togglePreview()
-        paneHandles.current.get(paneId)?.getEditor()?.focus()
-      } else if (tries-- > 0) window.setTimeout(turnOn, 25)
-    }
-    window.setTimeout(turnOn, 0)
-  }, [])
+    showPreview(newPaneId, () => paneHandles.current.get(paneId)?.getEditor()?.focus())
+  }, [showPreview])
 
   const onPaneNoteOpen = useCallback((paneId: string, path: string, text: string) => {
     paneContentRef.current.set(paneId, text)
@@ -1002,6 +1056,27 @@ export function App(): JSX.Element {
     setBacklinksKey((k) => k + 1)
   }, [refreshLineStat])
 
+  /** Marca una tarea desde el panel TAREAS: la escribe en su nota y actualiza los paneles que la muestran. */
+  const completeTask = useCallback(async (task: NoteTask) => {
+    try {
+      await flushAll() // lo último tipeado ya está en disco
+      const next = toggleTask(await window.geode.vault.readNote(task.path), task.line, task)
+      if (next === null) setToast(t('Esa tarea cambió en la nota. La lista se actualizó.'))
+      else {
+        for (const leaf of allLeaves(panesRef.current)) {
+          if (leaf.active !== task.path) continue
+          paneHandles.current.get(leaf.id)?.syncFromOtherPane(task.path, next)
+          paneContentRef.current.set(leaf.id, next)
+        }
+        await window.geode.vault.writeNote(task.path, next)
+        void refreshLineStat()
+      }
+    } catch (e) {
+      setToast(e instanceof Error ? e.message : t('No se pudo marcar la tarea'))
+    }
+    setBacklinksKey((k) => k + 1)
+  }, [flushAll, refreshLineStat])
+
   const registerPaneHandle = useCallback((paneId: string, handle: PaneHandle | null) => {
     if (handle) paneHandles.current.set(paneId, handle)
     else paneHandles.current.delete(paneId)
@@ -1013,6 +1088,8 @@ export function App(): JSX.Element {
 
   /** Adopta una bóveda como activa y refresca todo (árbol, grafo, github, lista). */
   const adoptVault = useCallback(async (info: VaultInfo) => {
+    saveSession()
+    sessionRootRef.current = null
     setVault(info)
     // Reset del área de edición a un único panel vacío.
     const leaf = makeLeaf()
@@ -1024,11 +1101,11 @@ export function App(): JSX.Element {
     setStatus('none')
     setSelected(null)
     host.emit('vault:switch', { root: info.root, name: info.name })
-    await refreshTree()
+    restoreSession(info.root, await refreshTree())
     await refreshGraph()
     await refreshGithub()
     await refreshVaults()
-  }, [refreshTree, refreshGraph, refreshGithub, refreshVaults, host])
+  }, [refreshTree, refreshGraph, refreshGithub, refreshVaults, host, saveSession, restoreSession])
 
   const openVault = useCallback(async () => {
     const info = await window.geode.vault.open()
@@ -1149,6 +1226,7 @@ export function App(): JSX.Element {
           await adoptVault(active)
         } else {
           // No queda ninguna bóveda: reset al estado sin bóveda (pantalla welcome).
+          sessionRootRef.current = null
           setVault(null)
           setTree([])
           setGraph(null)
@@ -1412,6 +1490,16 @@ export function App(): JSX.Element {
     return () => window.removeEventListener('focus', handler)
   }, [refreshFromDisk])
 
+  /** Guarda lo pendiente como versión de seguridad, sin IA, antes de volver algo atrás. */
+  const snapshotPending = useCallback(async (): Promise<void> => {
+    await flushAll() // persistir lo tipeado antes de medir el árbol
+    const dirty = await window.geode.git.changes()
+    if (dirty.length === 0) return
+    // Mensaje explícito ⇒ no invoca la IA (coste sólo en guardados manuales).
+    await window.geode.git.commit(t('Instantánea de seguridad — {date}', { date: new Date().toLocaleString(intlLocale()) }))
+    void refreshGraph()
+  }, [flushAll, refreshGraph])
+
   /** "Volver aquí": materializa la versión en preview como cambios sin guardar,
    *  SIN mover HEAD (T-02-05). Si el árbol está sucio, toma una instantánea de
    *  seguridad (mensaje explícito ⇒ SIN IA, T-02-03) para no perder nada; luego
@@ -1420,12 +1508,7 @@ export function App(): JSX.Element {
     const oid = previewOid
     if (!oid) return
     try {
-      await flushAll() // persistir lo tipeado antes de medir el árbol
-      const dirty = await window.geode.git.changes()
-      if (dirty.length > 0) {
-        // Mensaje explícito ⇒ no invoca la IA (coste sólo en guardados manuales).
-        await window.geode.git.commit(t('Instantánea de seguridad — {date}', { date: new Date().toLocaleString(intlLocale()) }))
-      }
+      await snapshotPending()
       await window.geode.git.restoreTree(oid) // sólo working-dir; HEAD intacto
       setPreviewOid(null)
       restoreLayoutSnapshot()
@@ -1438,7 +1521,7 @@ export function App(): JSX.Element {
       // toca el working-dir); puede reintentar o volver al presente.
       setToast(e instanceof Error ? e.message : t('No se pudo traer esta versión al presente.'))
     }
-  }, [previewOid, flushAll, restoreLayoutSnapshot, syncPanesToTree, refreshTree, refreshGraph])
+  }, [previewOid, snapshotPending, restoreLayoutSnapshot, syncPanesToTree, refreshTree, refreshGraph])
 
   /** Mueve la nota o carpeta a otro cuaderno, con su historial. Si falla lanza: lo
    *  muestra el diálogo. El modal impide tipear mientras tanto. */
@@ -1683,11 +1766,13 @@ export function App(): JSX.Element {
       const info = await window.geode.vault.current()
       if (!info) return
       setVault(info)
-      await refreshTree()
+      const files = await refreshTree()
+      // Este efecto se repite (p. ej. al viajar en el tiempo): la sesión, una sola vez.
+      if (sessionRootRef.current !== info.root) restoreSession(info.root, files)
       await refreshGraph()
       await refreshVaults()
     })()
-  }, [refreshTree, refreshGraph, refreshGithub, refreshAiUsage, refreshVaults, refreshAdvanced])
+  }, [refreshTree, refreshGraph, refreshGithub, refreshAiUsage, refreshVaults, refreshAdvanced, restoreSession])
 
   // Espejo de tour.active para leerlo desde los handlers globales de teclado sin
   // recrearlos (mismo idiom que commandApiRef/tourRef). Mientras el recorrido
@@ -1716,7 +1801,13 @@ export function App(): JSX.Element {
     return { chars, words, lines }
   }, [content])
 
-  const sortedTree = useMemo(() => sortTree(tree, sortAsc), [tree, sortAsc])
+  // La bandeja es del sistema: tiene su sección propia y no se lista entre los
+  // archivos. En el viaje en el tiempo sí, porque su sección solo muestra el presente.
+  const hiddenFolder = previewOid == null ? inbox?.config.inbox : undefined
+  const sortedTree = useMemo(
+    () => sortTree(hiddenFolder ? withoutFolder(tree, hiddenFolder) : tree, sortAsc),
+    [tree, hiddenFolder, sortAsc]
+  )
 
   /** Colapsa o expande todas las carpetas del árbol de una. */
   const toggleCollapseAll = useCallback(() => {
@@ -1764,6 +1855,7 @@ export function App(): JSX.Element {
     newFolder: () => void newFolderIn(createTargetDir()),
     togglePreview: () => paneHandles.current.get(activePaneIdRef.current)?.togglePreview(),
     previewBeside: () => void previewBeside(activePaneIdRef.current),
+    rewind: (kind: 'note' | 'section') => paneHandles.current.get(activePaneIdRef.current)?.rewind(kind),
     openSearch: () => {
       setSearchOpen(true)
       setSearchFocus((n) => n + 1)
@@ -1887,6 +1979,8 @@ export function App(): JSX.Element {
       host.registerCommand({ id: 'core.dictate', title: t('Dictar (empezar / terminar)'), category: t('Núcleo'), run: () => api().toggleDictation() }),
       host.registerCommand({ id: 'core.togglePreview', title: t('Alternar vista previa'), category: t('Vista'), run: () => api().togglePreview(), isEnabled: () => api().hasOpenPath }),
       host.registerCommand({ id: 'core.previewBeside', title: t('Abrir vista previa al lado (en vivo)'), category: t('Vista'), run: () => api().previewBeside(), isEnabled: () => api().hasOpenPath }),
+      host.registerCommand({ id: 'core.rewindNote', title: t('Volver atrás esta nota'), category: t('Núcleo'), run: () => api().rewind('note'), isEnabled: () => api().hasOpenNote }),
+      host.registerCommand({ id: 'core.rewindSection', title: t('Volver atrás esta sección'), category: t('Núcleo'), run: () => api().rewind('section'), isEnabled: () => api().hasOpenNote }),
       host.registerCommand({ id: 'core.splitRight', title: t('Dividir editor a la derecha'), category: t('Vista'), run: () => api().splitRight() }),
       host.registerCommand({ id: 'core.splitDown', title: t('Dividir editor abajo'), category: t('Vista'), run: () => api().splitDown() }),
       // Re-lanzar el recorrido guiado: Capa 0 (categoría 'Ayuda'), NUNCA en el
@@ -2199,7 +2293,7 @@ export function App(): JSX.Element {
           )}
 
           <SidebarSection id="notas" title={t('EXPLORADOR')} flex actions={notesActions}>
-            {tree.length > 0 ? (
+            {sortedTree.length > 0 ? (
               // Contenedor que llena el alto: un click en su zona vacía (fuera de
               // cualquier nodo) deselecciona, y con `selected` en null los botones
               // "+" y el menú contextual crean en la raíz (estilo VSCode).
@@ -2282,6 +2376,22 @@ export function App(): JSX.Element {
               refreshKey={backlinksKey}
               disabled={previewOid != null}
               onOpenTag={(t) => commandApiRef.current.openTag(t)}
+            />
+          </SidebarSection>
+
+          <SidebarSection
+            id="tareas"
+            title={t('TAREAS')}
+            startCollapsed
+            count={{ value: taskCount, label: t('{n} pendientes', { n: taskCount }) }}
+          >
+            <TasksPanel
+              key={vault.root}
+              refreshKey={backlinksKey}
+              disabled={previewOid != null}
+              onOpen={(p, line) => void openNoteAt(p, { line, col: 0, length: 0 })}
+              onDone={completeTask}
+              onCount={setTaskCount}
             />
           </SidebarSection>
 
@@ -2376,6 +2486,8 @@ export function App(): JSX.Element {
               onNoteOpen={onPaneNoteOpen}
               onNoteChange={onPaneNoteChange}
               onSaved={onPaneSaved}
+              onBeforeRewind={snapshotPending}
+              historyKey={graph?.head.oid ?? null}
               onRequestAi={(paneId) => requestAi(paneId)}
               registerHandle={registerPaneHandle}
               onResize={onPaneResize}
@@ -2543,6 +2655,19 @@ export function App(): JSX.Element {
                     )}
                   </div>
                 </div>
+              )}
+
+              {(update.status === 'ready' || update.status === 'available') && (
+                <button
+                  className="status-item update-ready"
+                  title={update.status === 'ready' ? t('Guarda una versión, instala y vuelve a abrir Geode') : t('Abre la página de descarga')}
+                  onClick={() => void flushAll().then(() => window.geode.updates.install())}
+                >
+                  <Download size={14} />
+                  {update.status === 'ready'
+                    ? t('Reiniciar para actualizar a {version}', { version: update.version ?? '' })
+                    : t('Descargar la versión {version}', { version: update.version ?? '' })}
+                </button>
               )}
 
               {appInfo && (
@@ -2802,6 +2927,13 @@ function sortTree(nodes: TreeNode[], asc: boolean): TreeNode[] {
       a.isDir === b.isDir ? a.name.localeCompare(b.name) * dir : a.isDir ? -1 : 1
     )
     .map((n) => (n.children ? { ...n, children: sortTree(n.children, asc) } : n))
+}
+
+/** El árbol sin la carpeta `path` (a cualquier profundidad). No muta el original. */
+function withoutFolder(nodes: TreeNode[], path: string): TreeNode[] {
+  return nodes
+    .filter((n) => !(n.isDir && n.path === path))
+    .map((n) => (n.children && path.startsWith(`${n.path}/`) ? { ...n, children: withoutFolder(n.children, path) } : n))
 }
 
 /** Carpeta padre de una ruta relativa ('' si está en la raíz). */

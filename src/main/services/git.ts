@@ -6,7 +6,7 @@ import git, { TREE, type MergeDriverCallback, type TreeEntry } from 'isomorphic-
 import http from 'isomorphic-git/http/node'
 import { createPatch, diffLines } from 'diff'
 import diff3Merge from 'diff3'
-import type { GitCommitNode, GitGraph, NoteVersion, TreeNode } from '@shared/ipc'
+import type { GitCommitNode, GitGraph, NoteVersion, NoteVersionText, TreeNode } from '@shared/ipc'
 import { isAttachmentPath } from '@shared/attachments'
 import { atomicWrite } from '../fs/atomic'
 import { t } from '@shared/i18n'
@@ -1288,8 +1288,8 @@ export class GitService {
    * de la nota difiere de TODOS sus padres (o es su primera aparición); así los
    * merges que no cambian la nota no ensucian la línea de tiempo.
    */
-  async noteHistory(dir: string, filepath: string): Promise<NoteVersion[]> {
-    const branchNames = await git.listBranches({ fs, dir })
+  async noteHistory(dir: string, filepath: string, refs?: string[]): Promise<NoteVersion[]> {
+    const branchNames = refs ?? (await git.listBranches({ fs, dir }))
     const commits = new Map<
       string,
       { oid: string; message: string; timestamp: number; author: string; parents: string[] }
@@ -1315,12 +1315,16 @@ export class GitService {
     }
 
     // Oid del blob de la nota en un commit (null si no existe ahí).
-    const blobAt = async (commitOid: string): Promise<string | null> => {
-      try {
-        return (await git.readBlob({ fs, dir, oid: commitOid, filepath })).oid
-      } catch {
-        return null
+    // Se recuerda: cada commit se consulta como propio y como padre de otro.
+    const cache = {}
+    const blobs = new Map<string, Promise<string | null>>()
+    const blobAt = (commitOid: string): Promise<string | null> => {
+      let blob = blobs.get(commitOid)
+      if (!blob) {
+        blob = git.readBlob({ fs, dir, oid: commitOid, filepath, cache }).then((b) => b.oid, () => null)
+        blobs.set(commitOid, blob)
       }
+      return blob
     }
 
     // Orden topológico (ancestros primero). NO se puede ordenar por timestamp:
@@ -1361,6 +1365,12 @@ export class GitService {
     }
     versions.sort((a, b) => a.order - b.order) // ancestros primero = viejo → nuevo
     return versions.map((x) => x.v)
+  }
+
+  /** Versiones de la nota en la línea actual (sin otras ramas), con su texto. */
+  async noteVersions(dir: string, filepath: string): Promise<NoteVersionText[]> {
+    const versions = await this.noteHistory(dir, filepath, ['HEAD'])
+    return Promise.all(versions.map(async (v) => ({ ...v, text: await this.readAt(dir, v.oid, filepath) })))
   }
 
   /** Rutas cuyo contenido difiere entre HEAD y el working dir (lo que se versionaría). */

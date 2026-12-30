@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-07-08)
 Phase: Milestone v1.3 complete
 Plan: —
 Status: Awaiting next milestone
-Last activity: 2026-12-28 — Completed quick task 261228-agt: agente sobre las notas
+Last activity: 2026-12-30 — Completed quick task 261230-rew: volver atrás por partes
 
 ## Performance Metrics
 
@@ -112,6 +112,8 @@ None yet.
 | 260908-syn | Sincronizar con la nube: GitService.sync trae e integra la rama remota (ff / merge diff3 / fallback conservador, copias "(versión de la nube)" en conflicto) antes de pushear; evento git-pulled recarga la UI | 2026-09-08 | — | [260908-syn-sincronizar-con-la-nube-trae-e-integra-ant](./quick/260908-syn-sincronizar-con-la-nube-trae-e-integra-ant/) |
 | 261103-mcp | Memoria para IA: servidor MCP por stdio, candado entre procesos por bóveda, concurrencia optimista (expected_version), commits acotados con autor de la IA, aviso a la app y Ajustes → Memoria para IA | 2026-11-03 | — | [261103-mcp-memoria-para-ia-servidor-mcp-con-concurrencia](./quick/261103-mcp-memoria-para-ia-servidor-mcp-con-concurrencia/) |
 | 261228-agt | Agente sobre las notas: panel de chat que reusa en proceso las herramientas del servidor MCP; protocolo de herramientas en texto (OpenRouter y CLIs); cada cambio es una versión de "Geode (IA)" | 2026-12-28 | — | [261228-agt-agente-sobre-las-notas](./quick/261228-agt-agente-sobre-las-notas/) |
+| 261230-bas | Básicos del editor: buscar y reemplazar, corrector, restaurar sesión, tareas y actualizaciones automáticas | 2026-12-30 | — | [261230-bas-basicos-del-editor](./quick/261230-bas-basicos-del-editor/) |
+| 261230-rew | Volver atrás una nota, una sección o un fragmento: reloj en el margen, cinta de tiempo y comparación | 2026-12-30 | — | [261230-rew-volver-atras-por-partes](./quick/261230-rew-volver-atras-por-partes/) |
 
 ## Deferred Items
 

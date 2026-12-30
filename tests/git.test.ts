@@ -27,6 +27,17 @@ describe('GitService', () => {
     expect(await git.commit(dir, 'otra vez')).toBeNull()
   })
 
+  it('noteVersions trae el texto de cada versión de la línea actual, sin otras ramas', async () => {
+    await writeFile(join(dir, 'Nota.md'), 'uno')
+    const first = await git.commit(dir, 'a')
+    await git.createBranch(dir, first!, 'prueba')
+    await writeFile(join(dir, 'Nota.md'), 'en la rama')
+    await git.commit(dir, 'b')
+    expect((await git.noteVersions(dir, 'Nota.md')).map((v) => v.text)).toEqual(['uno', 'en la rama'])
+    await git.checkout(dir, 'main')
+    expect((await git.noteVersions(dir, 'Nota.md')).map((v) => v.text)).toEqual(['uno'])
+  })
+
   it('detecta una edición del mismo tamaño en el mismo segundo (racy git)', async () => {
     await writeFile(join(dir, 'Nota.md'), 'aaaa')
     const first = await git.commit(dir, 'v1')

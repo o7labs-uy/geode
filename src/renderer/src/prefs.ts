@@ -39,3 +39,6 @@ export function useBoolPref(key: string, fallback: boolean): [boolean, (v: boole
 
 /** Clave de la preferencia "mostrar barra de formato". */
 export const PREF_FORMAT_TOOLBAR = 'geode.formatToolbar'
+
+/** Clave de la preferencia "subrayar errores de ortografía". */
+export const PREF_SPELLCHECK = 'geode.spellcheck'

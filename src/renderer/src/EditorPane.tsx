@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { JSX, DragEvent } from 'react'
 import type { Extension } from '@codemirror/state'
-import { X, Eye, PenLine, SplitSquareHorizontal, Columns2, FileQuestion, ImageOff, ExternalLink, File as FileIcon } from 'lucide-react'
+import type { EditorView } from '@codemirror/view'
+import { isolateHistory } from '@codemirror/commands'
+import { X, Eye, PenLine, SplitSquareHorizontal, Columns2, FileQuestion, ImageOff, ExternalLink, File as FileIcon, History } from 'lucide-react'
 import { extOf, isAttachmentPath, isImagePath, relativeFrom, vaultFileUrl } from '@shared/attachments'
 import { PropertiesPanel } from './PropertiesPanel'
 import { displayName, isNotePath } from '@shared/links'
@@ -15,6 +17,9 @@ import { writeTable, type TableAtCursor } from './editor/formatting'
 import { PREF_FORMAT_TOOLBAR, useBoolPref } from './prefs'
 import { t } from '@shared/i18n'
 import { labelOf, useShortcuts } from './shortcuts'
+import { toggleTask } from '@shared/tasks'
+import { blockAt, headingAt, normalizeEol, NoteTimeline, replaceScope, scopeOf, type RewindStop, type Scope, type ScopeKind } from '@shared/rewind'
+import { RewindHandle, RewindUndo, RewindView, type RewindTarget } from './Rewind'
 
 /** Payload del arrastre de una tab. Se guarda en módulo porque `dataTransfer`
  *  no es legible durante `dragover` (solo en `drop`). */
@@ -32,6 +37,8 @@ export interface PaneHandle {
   getEditor(): EditorHandle | null
   togglePreview(): void
   isPreview(): boolean
+  /** Volver atrás la nota, o la sección/el fragmento donde está el cursor. */
+  rewind(kind: ScopeKind): void
 }
 
 export interface EditorPaneProps {
@@ -55,6 +62,10 @@ export interface EditorPaneProps {
   onNoteOpen: (paneId: string, path: string, content: string) => void
   onNoteChange: (paneId: string, path: string, content: string) => void
   onSaved: (paneId: string) => void
+  /** Guarda una versión de lo pendiente antes de volver algo atrás (lanza si falla). */
+  onBeforeRewind: () => Promise<void>
+  /** Cambia cuando hay versiones nuevas: el historial leído quedó viejo. */
+  historyKey: string | null
   onRequestAi: (paneId: string) => void
   registerHandle: (paneId: string, handle: PaneHandle | null) => void
   /** oid en preview; null/undefined = presente en vivo. Al fijarse, el panel
@@ -101,6 +112,10 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
   const [showRawYaml, setShowRawYaml] = useState(false)
   /** Pedido de "agregar propiedad" desde la barra de formato. */
   const [addPropNonce, setAddPropNonce] = useState(0)
+  /** Parte que se está comparando con sus versiones (null = editando normal). */
+  const [rewind, setRewind] = useState<RewindTarget | null>(null)
+  /** Lo último que se volvió atrás, para ofrecer deshacerlo. */
+  const [undo, setUndo] = useState<{ before: string; after: string; scope: Scope; timestamp: number } | null>(null)
 
   const editorRef = useRef<EditorHandle>(null)
   const pendingRef = useRef<{ path: string; content: string } | null>(null)
@@ -110,8 +125,15 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
   const previewRef = useRef(preview)
   previewRef.current = preview
 
+  /** Texto como lo ve el editor (saltos de línea normalizados). */
+  const text = useMemo(() => normalizeEol(content), [content])
+  const textRef = useRef(text)
+  textRef.current = text
+  const timelineRef = useRef<{ key: string; timeline: Promise<NoteTimeline | null> } | null>(null)
+
   const { inbox } = props
   const inboxItem = props.previewOid == null ? inbox?.state.items.find((i) => i.path === pane.active) : undefined
+  const canRewind = !!pane.active && isNotePath(pane.active) && !inboxItem && !ghost && props.previewOid == null
 
   const flush = async (): Promise<void> => {
     // Nunca escribir a disco durante la preview del pasado (Pitfall 1, SOFT-05).
@@ -135,6 +157,10 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
       getEditor: () => editorRef.current,
       togglePreview: () => setPreview((p) => !p),
       isPreview: () => previewRef.current,
+      rewind: (kind) => {
+        const line = editorView()?.state
+        void openRewindRef.current(kind, line ? line.doc.lineAt(line.selection.main.head).number - 1 : 0)
+      },
       syncFromOtherPane: (path, doc) => {
         if (propsRef.current.pane.active !== path) return
         // Lo que tipeó el otro panel es lo más nuevo: este panel no debe volver a
@@ -224,6 +250,117 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
     propsRef.current.onNoteChange(pane.id, pane.active, doc)
   }
 
+  // ── Volver atrás ───────────────────────────────────────────────────────────
+
+  function editorView(): EditorView | null {
+    let view: EditorView | null = null
+    editorRef.current?.run((v) => {
+      view = v
+      return true
+    })
+    return view
+  }
+
+  /** Historial de la nota activa; se relee sólo si hay versiones nuevas o con `fresh`. */
+  const loadTimeline = (fresh = false): Promise<NoteTimeline | null> => {
+    const path = pane.active
+    if (!path) return Promise.resolve(null)
+    const key = `${path}\n${props.historyKey}`
+    if (fresh || timelineRef.current?.key !== key) {
+      timelineRef.current = {
+        key,
+        timeline: window.geode.git.noteVersions(path).then(
+          (v) => new NoteTimeline(v),
+          (e) => {
+            console.warn('[rewind] no se pudo leer el historial:', e)
+            timelineRef.current = null
+            return null
+          }
+        )
+      }
+    }
+    return timelineRef.current!.timeline
+  }
+
+  /** Abre la comparación de una parte con sus versiones anteriores. */
+  const openRewind = async (kind: ScopeKind, line: number): Promise<void> => {
+    const path = pane.active
+    if (!path || !canRewind) return
+    const timeline = await loadTimeline(true)
+    if (propsRef.current.pane.active !== path) return
+    if (!timeline) {
+      propsRef.current.onNotify(t('No se pudo leer el historial de la nota'))
+      return
+    }
+    const now = textRef.current
+    const whole: Scope = { kind: 'note', start: 0, end: now.split('\n').length, title: '' }
+    const blocks = timeline.blocks(now)
+    const index = kind === 'section' ? headingAt(blocks, line) : kind === 'block' ? blockAt(blocks, line) : -1
+    let scope = index < 0 ? whole : scopeOf(blocks, index)
+    let history = timeline.history(now, scope)
+    // Sin versiones reconocibles de esa parte: la nota entera, en vez de adivinar.
+    if (!history.stops.length && history.lost) {
+      scope = whole
+      history = timeline.history(now, scope)
+    }
+    if (!history.stops.length) {
+      propsRef.current.onNotify(
+        scope.kind === 'note' ? t('Esta nota no tiene versiones anteriores.') : t('Esta parte no cambió desde que se escribió.')
+      )
+      return
+    }
+    setRewind({ text: now, scope, history })
+  }
+  const openRewindRef = useRef(openRewind)
+  openRewindRef.current = openRewind
+
+  /** Vuelve la parte elegida a `stop`; antes guarda una versión de lo actual. */
+  const applyRewind = async (stop: RewindStop): Promise<void> => {
+    if (!rewind) return
+    const { text: before, scope } = rewind
+    const path = pane.active
+    try {
+      await propsRef.current.onBeforeRewind()
+    } catch (e) {
+      propsRef.current.onNotify(e instanceof Error ? e.message : t('No se pudo guardar la versión actual; no se cambió nada.'))
+      return
+    }
+    if (propsRef.current.pane.active !== path || textRef.current !== before) {
+      setRewind(null)
+      propsRef.current.onNotify(t('La nota cambió mientras la mirabas. Probá de nuevo.'))
+      return
+    }
+    const after = replaceScope(before, scope, stop.text)
+    applyText(after)
+    setRewind(null)
+    setUndo({ before, after, scope, timestamp: stop.timestamp })
+  }
+
+  /** Reemplaza la nota por `next` como una edición propia (se guarda y admite Ctrl+Z). */
+  const applyText = (next: string): void => {
+    if (!editorRef.current) {
+      handleChange(content.includes('\r\n') ? next.replace(/\n/g, '\r\n') : next)
+      return
+    }
+    applyWholeText(next, 'input.rewind')
+  }
+
+  // Si la nota, el modo o el texto cambian por debajo, la comparación ya no vale.
+  useEffect(() => {
+    setRewind(null)
+    setUndo(null)
+  }, [pane.active, props.previewOid])
+  useEffect(() => setRewind(null), [preview])
+  useEffect(() => {
+    setRewind((r) => (r && r.text !== text ? null : r))
+    setUndo((u) => (u && u.after !== text ? null : u))
+  }, [text])
+  const wasRewinding = useRef(false)
+  useEffect(() => {
+    if (wasRewinding.current && !rewind) editorRef.current?.focus()
+    wasRewinding.current = !!rewind
+  }, [rewind])
+
   /** Lee otra nota para `![[nota]]` (del pasado si se está viajando en el tiempo). */
   const loadNote = useCallback((path: string): Promise<string> => {
     const oid = propsRef.current.previewOid
@@ -235,19 +372,23 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
   }, [])
 
   /**
-   * Reemplaza el texto de la nota por `next` tocando sólo lo que cambió al
-   * principio (el bloque de propiedades): cursor, scroll y Ctrl+Z se conservan.
+   * Reemplaza el texto de la nota por `next` tocando sólo el tramo que cambió:
+   * cursor, scroll y Ctrl+Z se conservan.
    */
-  const applyWholeText = (next: string): void => {
+  const applyWholeText = (next: string, userEvent = 'input.properties'): void => {
     editorRef.current?.run((view) => {
       const cur = view.state.doc.toString()
       if (cur === next) return true
+      const max = Math.min(cur.length, next.length)
+      let start = 0
+      while (start < max && cur[start] === next[start]) start++
       let end = 0
-      // Sufijo común: el cuerpo de la nota no cambia al editar propiedades.
-      while (end < cur.length && end < next.length && cur[cur.length - 1 - end] === next[next.length - 1 - end]) end++
+      while (end < max - start && cur[cur.length - 1 - end] === next[next.length - 1 - end]) end++
       view.dispatch({
-        changes: { from: 0, to: cur.length - end, insert: next.slice(0, next.length - end) },
-        userEvent: 'input.properties'
+        changes: { from: start, to: cur.length - end, insert: next.slice(start, next.length - end) },
+        // Volver atrás se deshace solo, sin arrastrar lo tipeado antes.
+        annotations: userEvent === 'input.rewind' ? isolateHistory.of('full') : undefined,
+        userEvent
       })
       return true
     })
@@ -394,6 +535,17 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
         ))}
         {dragOverTab === pane.tabs.length && <span className="tab-drop-end" />}
         <div className="epane-tabbar-actions">
+          {canRewind && (
+            <button
+              className={`icon-btn${rewind ? ' active' : ''}`}
+              title={t('Volver atrás esta nota')}
+              aria-label={t('Volver atrás esta nota')}
+              aria-pressed={!!rewind}
+              onClick={() => (rewind ? setRewind(null) : void openRewind('note', 0))}
+            >
+              <History size={14} />
+            </button>
+          )}
           {pane.active && !inboxItem && !isImagePath(pane.active) && (
             <button
               className={`icon-btn${preview ? ' active' : ''}`}
@@ -428,7 +580,7 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
         </div>
       </div>
 
-      {showToolbar && pane.active && !inboxItem && !ghost && !preview && !isAttachmentPath(pane.active) && props.previewOid == null && (
+      {showToolbar && pane.active && !inboxItem && !ghost && !preview && !rewind && !isAttachmentPath(pane.active) && props.previewOid == null && (
         <FormatToolbar
           getEditor={() => editorRef.current}
           onAddProperty={() => setAddPropNonce((n) => n + 1)}
@@ -466,6 +618,8 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
         onDragLeave={() => setDropZone(null)}
         onDrop={onBodyDrop}
       >
+        {/* El editor sigue montado (conserva Ctrl+Z) pero inerte mientras se compara. */}
+        <div className="epane-content" inert={!!rewind}>
         {pane.active ? (
           ghost ? (
             <div className="placeholder ghost-note">
@@ -500,6 +654,15 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
               onOpenLink={(target) => pane.active && props.onOpenLink(target, pane.active)}
               onOpenTag={props.onOpenTag}
               loadNote={loadNote}
+              markLines={canRewind}
+              onToggleTask={
+                props.previewOid != null
+                  ? undefined
+                  : (line) => {
+                      const next = toggleTask(content, line)
+                      if (next !== null) handleChange(next)
+                    }
+              }
             />
           ) : (
             <div className="editor-stack">
@@ -535,15 +698,43 @@ export function EditorPane(props: EditorPaneProps): JSX.Element {
               }}
               onPasteFiles={pasteFiles}
               hideFrontmatter={!showRawYaml}
+              onRewind={canRewind ? (kind, line) => void openRewind(kind, line) : undefined}
             />
             </div>
           )
         ) : (
           <div className="placeholder">{t('Panel vacío. Arrastrá una nota o cerralo.')}</div>
         )}
+        </div>
+        {canRewind && !rewind && (
+          <RewindHandle
+            key={pane.active}
+            text={text}
+            getView={editorView}
+            loadTimeline={loadTimeline}
+            onOpen={(scope) => void openRewind(scope.kind, scope.start)}
+          />
+        )}
+        {rewind && (
+          <RewindView
+            key={rewind.scope.kind}
+            target={rewind}
+            onApply={applyRewind}
+            onWhole={() => void openRewind('note', 0)}
+            onClose={() => setRewind(null)}
+          />
+        )}
         {dropZone && dropZone !== 'center' && <div className={`drop-hint ${dropZone}`} />}
         {dropZone === 'center' && <div className="drop-hint center" />}
       </div>
+      {undo && !rewind && (
+        <RewindUndo
+          scope={undo.scope}
+          timestamp={undo.timestamp}
+          onUndo={() => applyText(undo.before)}
+          onClose={() => setUndo(null)}
+        />
+      )}
     </div>
   )
 }

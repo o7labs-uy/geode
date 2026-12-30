@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import { IPC, type AgentStep, type ExternalChange, type GeodeApi, type InboxState } from '@shared/ipc'
+import { IPC, type AgentStep, type ExternalChange, type GeodeApi, type InboxState, type SpellSuggestion, type UpdateState } from '@shared/ipc'
 
 /**
  * Puente único hacia el renderer. Expone SOLO la superficie tipada `GeodeApi`;
@@ -48,6 +48,7 @@ const api: GeodeApi = {
     updateLinks: (from, to) => ipcRenderer.invoke(IPC.vaultUpdateLinks, from, to),
     saveAttachment: (name, data, notePath) => ipcRenderer.invoke(IPC.vaultSaveAttachment, name, data, notePath ?? null),
     tags: () => ipcRenderer.invoke(IPC.vaultTags),
+    tasks: () => ipcRenderer.invoke(IPC.vaultTasks),
     obsidianConfig: () => ipcRenderer.invoke(IPC.vaultObsidianConfig),
     getBookmarks: () => ipcRenderer.invoke(IPC.vaultBookmarksGet),
     setBookmarks: (paths) => ipcRenderer.invoke(IPC.vaultBookmarksSet, paths),
@@ -95,6 +96,7 @@ const api: GeodeApi = {
     removeTag: (name) => ipcRenderer.invoke(IPC.gitRemoveTag, name),
     deleteBranch: (name) => ipcRenderer.invoke(IPC.gitDeleteBranch, name),
     noteHistory: (path) => ipcRenderer.invoke(IPC.gitNoteHistory, path),
+    noteVersions: (path) => ipcRenderer.invoke(IPC.gitNoteVersions, path),
     readNoteAt: (oid, path) => ipcRenderer.invoke(IPC.gitReadNoteAt, oid, path),
     treeAt: (oid) => ipcRenderer.invoke(IPC.gitTreeAt, oid),
     restoreTree: (oid) => ipcRenderer.invoke(IPC.gitRestoreTree, oid),
@@ -176,6 +178,24 @@ const api: GeodeApi = {
       const handler = (_e: IpcRendererEvent, state: Parameters<typeof cb>[0]): void => cb(state)
       ipcRenderer.on(IPC.shortcutsChanged, handler)
       return () => ipcRenderer.removeListener(IPC.shortcutsChanged, handler)
+    }
+  },
+  spell: {
+    onContext: (cb) => {
+      const handler = (_e: IpcRendererEvent, info: SpellSuggestion): void => cb(info)
+      ipcRenderer.on(IPC.spellContext, handler)
+      return () => ipcRenderer.removeListener(IPC.spellContext, handler)
+    },
+    addWord: (word) => ipcRenderer.invoke(IPC.spellAddWord, word)
+  },
+  updates: {
+    get: () => ipcRenderer.invoke(IPC.updateGet),
+    check: () => ipcRenderer.invoke(IPC.updateCheck),
+    install: () => ipcRenderer.invoke(IPC.updateInstall),
+    onChange: (cb) => {
+      const handler = (_e: IpcRendererEvent, state: UpdateState): void => cb(state)
+      ipcRenderer.on(IPC.updateChanged, handler)
+      return () => ipcRenderer.removeListener(IPC.updateChanged, handler)
     }
   },
   plugins: {

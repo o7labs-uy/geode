@@ -246,6 +246,17 @@ export async function setInboxConfig(vault: VaultService, raw: unknown): Promise
   return config
 }
 
+/**
+ * Cuaderno recién creado: nace con la carpeta de su bandeja, ya elegida en los
+ * ajustes. El nombre va en el idioma de la app y queda guardado: cambiar de idioma
+ * después no cambia de bandeja.
+ */
+export async function seedInbox(root: string): Promise<void> {
+  const vault = new VaultService()
+  await vault.setRoot(root)
+  await setInboxConfig(vault, { inbox: t('Bandeja') })
+}
+
 /** Se renombró o movió una carpeta desde Geode: los ajustes que la nombraban la siguen. */
 export async function moveInInboxConfig(vault: VaultService, from: string, to: string): Promise<void> {
   const config = await getInboxConfig(vault)

@@ -17,7 +17,8 @@ import { BUILTIN_PLUGINS } from './plugins'
 import { getThemePref, setThemePref, type ThemePref } from './theme'
 import { LOCALES, getLocale, t, type LocalePref } from '@shared/i18n'
 import { tx } from './i18n'
-import { PREF_FORMAT_TOOLBAR, useBoolPref } from './prefs'
+import { PREF_FORMAT_TOOLBAR, PREF_SPELLCHECK, useBoolPref } from './prefs'
+import { UpdateSettings } from './UpdateSettings'
 import { InboxSettings } from './InboxSettings'
 import { McpSettings } from './McpSettings'
 import { ShortcutsSettings } from './ShortcutsSettings'
@@ -60,6 +61,7 @@ export function SettingsModal({ initialSection = 'ai', onClose, onConfigChange }
     if (info.locale !== before) window.location.reload()
   }
   const [formatToolbar, setFormatToolbar] = useBoolPref(PREF_FORMAT_TOOLBAR, true)
+  const [spellcheck, setSpellcheck] = useBoolPref(PREF_SPELLCHECK, true)
   /** Atajo global del dictado (null si no se pudo registrar). */
   const shortcuts = useShortcuts()
   const dictationShortcut = shortcuts.globalRegistered ? labelOf('dictation', shortcuts.bindings) : null
@@ -375,6 +377,20 @@ export function SettingsModal({ initialSection = 'ai', onClose, onConfigChange }
                   <span className="switch-track" aria-hidden="true" />
                   <span className="switch-text">{formatToolbar ? t('Visible arriba del editor') : t('Oculta (los atajos siguen funcionando)')}</span>
                 </label>
+
+                <div className="field-label">{t('Corrector ortográfico')}</div>
+                <label className="switch-row">
+                  <input
+                    type="checkbox"
+                    className="switch-input"
+                    checked={spellcheck}
+                    onChange={(e) => setSpellcheck(e.target.checked)}
+                  />
+                  <span className="switch-track" aria-hidden="true" />
+                  <span className="switch-text">{spellcheck ? t('Subraya los errores en español e inglés') : t('Desactivado')}</span>
+                </label>
+
+                <UpdateSettings />
 
                 <div className="field-label">{t('Modo Avanzado')}</div>
                 <label className="switch-row">
