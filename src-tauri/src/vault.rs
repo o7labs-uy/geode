@@ -5,9 +5,9 @@ use crate::fsx::{atomic_write, normalize, relative, same_path, sanitize_vault_na
 use crate::git;
 use crate::i18n::{t, tf};
 use crate::links::{Files, base_name, dir_name, display_name, is_note_path, line_of, parse_wikilinks, rewrite_links};
-use crate::obsidian::{extract_tags, extract_tasks, tag_matches};
-use crate::search::{self, Filter, Match, collate, fold_query, head, search_text, tail, utf16};
-use anyhow::{Context, Result, anyhow, bail};
+use crate::obsidian::{Prop, extract_tags, extract_tasks, read_properties, tag_matches};
+use crate::search::{self, Filter, Match, collate, fold, fold_query, head, search_text, tail, utf16};
+use anyhow::{Context, Result, anyhow, bail, ensure};
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -317,6 +317,67 @@ impl Vault {
         let mut seen = HashSet::new();
         let unique: Vec<_> = paths.into_iter().filter(|p| seen.insert(p.clone())).take(500).collect();
         atomic_write(&self.root.join(".geode").join("marcadores.json"), serde_json::to_string_pretty(&unique)?)
+    }
+
+    /// Vistas en tabla guardadas: como las favoritas, van con la carpeta y fuera del
+    /// historial. Su forma la conoce la interfaz.
+    pub fn views(&self) -> Value {
+        let raw = fs::read(self.root.join(".geode").join("vistas.json")).ok();
+        raw.and_then(|r| serde_json::from_slice(&r).ok()).filter(Value::is_array).unwrap_or_else(|| json!([]))
+    }
+    pub fn set_views(&self, views: &Value) -> Result<()> {
+        ensure!(views.as_array().is_some_and(|v| v.len() <= 200), "vistas inválidas");
+        atomic_write(&self.root.join(".geode").join("vistas.json"), serde_json::to_string_pretty(views)?)
+    }
+
+    /// Notas de `folder` ("" = todas) que cumplen `query`, con sus propiedades y tareas.
+    pub fn table(&self, folder: &str, query: &str) -> Result<Vec<Value>> {
+        let (words, filters) = search::parse_query(query);
+        let words = fold_query(&words);
+        let under = format!("{folder}/");
+        let mut paths = self.list_files()?;
+        paths.retain(|p| folder.is_empty() || p.starts_with(&under));
+        let mut out = vec![];
+        for (path, text) in self.notes(&paths) {
+            let found = words.is_empty() || fold(display_name(&path)).contains(&words) || fold(&text).contains(&words);
+            if !found || !search::matches_filters(&text, &filters) {
+                continue;
+            }
+            let props: serde_json::Map<String, Value> = read_properties(&text)
+                .into_iter()
+                .map(|(k, v)| {
+                    let v = match v {
+                        Prop::Null => Value::Null,
+                        Prop::Bool(b) => b.into(),
+                        Prop::Text(t) => t.into(),
+                        Prop::List(l) => l.into(),
+                    };
+                    (k, v)
+                })
+                .collect();
+            let tasks = extract_tasks(&text);
+            let done = tasks.iter().filter(|x| x.done).count();
+            out.push(json!({"path": path, "props": props, "tasks": {"done": done, "total": tasks.len()}}));
+        }
+        Ok(out)
+    }
+
+    /// Todas las notas y qué par está enlazado (una vez cada par).
+    pub fn graph(&self) -> Result<Value> {
+        let paths = self.list_files()?;
+        let files = Files::new(&paths);
+        let notes = self.notes(&paths);
+        let at: HashMap<&str, usize> = notes.iter().enumerate().map(|(i, n)| (n.0.as_str(), i)).collect();
+        let mut links = std::collections::BTreeSet::new();
+        for (i, (path, text)) in notes.iter().enumerate() {
+            for link in parse_wikilinks(text) {
+                let to = files.resolve(&link.target, Some(path)).and_then(|p| at.get(p));
+                if let Some(&j) = to.filter(|j| **j != i) {
+                    links.insert((i.min(j), i.max(j)));
+                }
+            }
+        }
+        Ok(json!({"nodes": notes.iter().map(|n| &n.0).collect::<Vec<_>>(), "links": links}))
     }
 
     pub fn is_obsidian(&self) -> bool {

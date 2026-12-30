@@ -1,4 +1,4 @@
-La ventana: a la izquierda, un riel de iconos con «Notas» y «Bandeja» arriba, y «Cuadernos» y «Ajustes» abajo. Cada vista ocupa la barra lateral. El agente se abre con el robot de arriba a la derecha, en un panel de ese lado. En «Notas» están las secciones «EXPLORADOR», «FAVORITAS», «ENLACES ENTRANTES», «ETIQUETAS», «TAREAS» y «LÍNEA DE TIEMPO»; si una está cerrada, se abre con un clic en su título. La barra de abajo muestra el estado del respaldo.
+La ventana: a la izquierda, un riel de iconos con «Notas» y «Bandeja» arriba, y «Cuadernos» y «Ajustes» abajo. Cada vista ocupa la barra lateral. El agente se abre con el robot de arriba a la derecha, en un panel de ese lado. En «Notas» están las secciones «EXPLORADOR», «FAVORITAS», «VISTAS», «ENLACES ENTRANTES», «ETIQUETAS», «TAREAS» y «LÍNEA DE TIEMPO»; si una está cerrada, se abre con un clic en su título. La barra de abajo muestra el estado del respaldo.
 
 Notas y cuadernos
 - Un cuaderno es una carpeta de la computadora con notas Markdown (.md). En «Cuadernos» se cambia de cuaderno o se usa «Nuevo cuaderno…», «Abrir carpeta…» (también abre bóvedas de Obsidian) o «Traer de GitHub…».

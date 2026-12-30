@@ -60,6 +60,8 @@ Geode es una app de escritorio para tomar notas en **Markdown**, en archivos com
 ### Historial sin miedo
 - **Línea de tiempo** de toda la bóveda: viajá al pasado en modo lectura y traé cualquier versión con «Volver aquí».
 - **Volver atrás una sola parte**: un título, un párrafo o una lista, sin tocar el resto de la nota.
+- **Recuperar un párrafo borrado** en el lugar donde estaba.
+- **Borrador**: probá otra versión de una nota sin tocar la original y pasá sólo lo que te guste.
 - **Guardado automático** y versiones con nombre (Ctrl+S). La IA, si la activás, describe qué cambió.
 - **Diferencias legibles**: qué se agregó y qué se quitó, en palabras.
 - **Instantáneas de seguridad** antes de cualquier operación que reescriba notas.
@@ -83,13 +85,15 @@ Geode es una app de escritorio para tomar notas en **Markdown**, en archivos com
 - **Tareas** `- [ ]` que se marcan con un clic, con todas las pendientes del cuaderno en la barra lateral.
 - **#etiquetas** (anidadas, como `#trabajo/urgente`) y **propiedades** editables sin ver YAML.
 - **Búsqueda de texto completo** sin tildes ni mayúsculas (Ctrl+Shift+F).
+- **Búsqueda por tema**, opcional: encuentra notas aunque no recuerdes las palabras. Corre en tu computadora.
+- **Mapa de enlaces** y **vistas en tabla** con las propiedades y tareas de cada nota.
 - **Notas diarias** (Ctrl+Shift+D) y **plantillas**.
 
 ### Compatible y extensible
 - Abrí tu **bóveda de Obsidian** tal cual: enlaces, adjuntos, callouts, `==resaltado==`, propiedades y etiquetas.
 - **Diagramas Mermaid** integrados.
 - **Respaldo en la nube** gratis en un repositorio privado de GitHub, con **sync entre computadoras** que resuelve conflictos sin perder nada.
-- **Plugins** de la comunidad, **aislados** del resto de la app.
+- **Plugins** aislados del resto de la app, con **permisos** a la vista y cuatro para instalar con un clic.
 - **Agente sobre tus notas**: preguntá en lenguaje natural ("¿a cuánto quedó el precio?") y responde citando las notas, o pedile cambios. Cada cambio es una versión que podés deshacer.
 - **Memoria para IA**: conectá Claude, Cursor u otro asistente por **MCP** y usá tu bóveda como su memoria. Cada cambio de la IA queda versionado y se puede deshacer ([más](docs/MCP.md)).
 - **Transcribir llamadas**: una barra en el borde de la pantalla escucha una llamada, una app, el equipo o el micrófono y transcribe en vivo (Windows, con tu clave de OpenRouter). La transcripción queda en la bandeja de tu cuaderno.

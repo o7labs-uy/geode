@@ -1,6 +1,6 @@
 // Plugin de ejemplo para Geode: bloques ```progreso con barras de avance.
 //
-// Muestra la API de bloques de código (apiVersion 2): el plugin registra un
+// Muestra la API de bloques de código (apiVersion 3): el plugin registra un
 // renderizador para un lenguaje y devuelve HTML/SVG. Corre AISLADO en su iframe
 // (sin red ni acceso a tus archivos); Geode sanea lo que devuelve antes de
 // mostrarlo, así que no puede inyectar scripts.
@@ -59,7 +59,7 @@ module.exports = {
     const cmd = ctx.commands.register({
       id: 'barras-de-progreso.insertar',
       title: 'Insertar bloque de progreso',
-      category: 'Ejemplos',
+      category: 'Barras de progreso',
       run: async () => {
         await ctx.editor.insertAtCursor('\n```progreso\n3/10 Mi objetivo\n```\n')
       }

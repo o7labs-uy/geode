@@ -1,6 +1,7 @@
 import { ipcRenderer } from './tauriIpc'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { IPC, type AgentStep, type ExternalChange, type GeodeApi, type InboxState, type UpdateState } from '@shared/ipc'
+import { IPC, type AgentStep, type ExternalChange, type GeodeApi, type InboxState, type MeaningState,
+  UpdateState } from '@shared/ipc'
 
 /**
  * Puente único hacia Rust. Expone SOLO la superficie tipada `GeodeApi`;
@@ -49,6 +50,13 @@ const api: GeodeApi = {
     updateLinks: (from, to) => ipcRenderer.invoke(IPC.vaultUpdateLinks, from, to),
     saveAttachment: (name, data, notePath) => ipcRenderer.invoke(IPC.vaultSaveAttachment, name, data, notePath ?? null),
     tags: () => ipcRenderer.invoke(IPC.vaultTags),
+    getViews: () => ipcRenderer.invoke(IPC.vaultViewsGet),
+    setViews: (views) => ipcRenderer.invoke(IPC.vaultViewsSet, views),
+    table: (folder, query) => ipcRenderer.invoke(IPC.vaultTable, folder, query),
+    graph: () => ipcRenderer.invoke(IPC.vaultGraph),
+    getDraft: (path) => ipcRenderer.invoke(IPC.vaultDraftGet, path),
+    setDraft: (path, draft) => ipcRenderer.invoke(IPC.vaultDraftSet, path, draft),
+    discardDraft: (path) => ipcRenderer.invoke(IPC.vaultDraftDiscard, path),
     tasks: () => ipcRenderer.invoke(IPC.vaultTasks),
     obsidianConfig: () => ipcRenderer.invoke(IPC.vaultObsidianConfig),
     getBookmarks: () => ipcRenderer.invoke(IPC.vaultBookmarksGet),
@@ -97,6 +105,7 @@ const api: GeodeApi = {
     removeTag: (name) => ipcRenderer.invoke(IPC.gitRemoveTag, name),
     deleteBranch: (name) => ipcRenderer.invoke(IPC.gitDeleteBranch, name),
     noteHistory: (path) => ipcRenderer.invoke(IPC.gitNoteHistory, path),
+    cloudOrigin: (note, copy) => ipcRenderer.invoke(IPC.gitCloudOrigin, note, copy),
     noteVersions: (path) => ipcRenderer.invoke(IPC.gitNoteVersions, path),
     readNoteAt: (oid, path) => ipcRenderer.invoke(IPC.gitReadNoteAt, oid, path),
     treeAt: (oid) => ipcRenderer.invoke(IPC.gitTreeAt, oid),
@@ -193,6 +202,16 @@ const api: GeodeApi = {
     suggest: (word) => ipcRenderer.invoke(IPC.spellSuggest, word),
     add: (word) => ipcRenderer.invoke(IPC.spellAdd, word)
   },
+  meaning: {
+    get: () => ipcRenderer.invoke(IPC.meaningGet),
+    set: (change) => ipcRenderer.invoke(IPC.meaningSet, change),
+    search: (query) => ipcRenderer.invoke(IPC.meaningSearch, query),
+    onChange: (cb) => {
+      const handler = (_e: null, state: MeaningState): void => cb(state)
+      ipcRenderer.on(IPC.meaningChanged, handler)
+      return () => ipcRenderer.removeListener(IPC.meaningChanged, handler)
+    }
+  },
   updates: {
     get: () => ipcRenderer.invoke(IPC.updateGet),
     check: () => ipcRenderer.invoke(IPC.updateCheck),
@@ -204,6 +223,9 @@ const api: GeodeApi = {
     }
   },
   plugins: {
+    catalog: () => ipcRenderer.invoke(IPC.pluginsCatalog),
+    install: (id) => ipcRenderer.invoke(IPC.pluginsInstall, id),
+    uninstall: (id) => ipcRenderer.invoke(IPC.pluginsUninstall, id),
     list: () => ipcRenderer.invoke(IPC.pluginsList),
     getEnabled: () => ipcRenderer.invoke(IPC.pluginsGetEnabled),
     openDir: () => ipcRenderer.invoke(IPC.pluginsOpenDir),

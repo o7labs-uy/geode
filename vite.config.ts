@@ -30,7 +30,8 @@ function reloadStatic(): Plugin {
 export default defineConfig({
   root: resolve('src/renderer'),
   resolve: { alias: { '@renderer': resolve('src/renderer/src'), '@shared': resolve('src/shared') } },
-  plugins: [react(), reloadStatic()],
+  // El runtime de los plugins ya viene armado: con la recarga en caliente adentro no arranca.
+  plugins: [react({ exclude: [/node_modules/, /runtime\.iife\.js/] }), reloadStatic()],
   server: { port: 5187, strictPort: true },
   build: { outDir: resolve('dist'), emptyOutDir: true, chunkSizeWarningLimit: 4000, target: 'es2022' }
 })

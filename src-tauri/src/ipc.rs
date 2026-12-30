@@ -11,7 +11,7 @@ use crate::links::{display_name, is_note_path};
 use crate::net::{backup_error, human};
 use crate::settings::{self, Secret, secret, set_secret};
 use crate::vault::{Vault, create_local, move_to_vault};
-use crate::{agent, attachments, dictation, git, github, inbox, plugins, shortcuts, sessions, spell, updates};
+use crate::{agent, attachments, dictation, drafts, git, github, inbox, meaning, plugins, sessions, shortcuts, spell, updates};
 use anyhow::{Context, Result, anyhow, bail};
 use base64::Engine as _;
 use serde_json::{Value, json};
@@ -137,6 +137,15 @@ fn handle(window: Option<&WebviewWindow>, channel: &str, mut a: Args) -> Result<
             "update-get" => Ok(updates::state()),
             "update-check" => Ok(updates::check(window.context("sin ventana")?.app_handle())),
             "update-install" => ok(updates::install(window.context("sin ventana")?.app_handle())?),
+            "meaning-get" => Ok(meaning::state()),
+            "meaning-set" => meaning::configure(&a.raw(0)),
+            "meaning-search" => ok(meaning::search(a.str(0)?)?),
+            "plugins-catalog" => ok(plugins::catalog()?),
+            "plugins-install" => ok(plugins::install(&plugins::dir(), a.str(0)?).and_then(|()| plugins::set_enabled(a.str(0)?, true))?),
+            "plugins-uninstall" => {
+                plugins::set_enabled(a.str(0)?, false)?;
+                ok(plugins::uninstall(&plugins::dir(), a.str(0)?)?)
+            }
             "plugins-list" => ok(plugins::list()?),
             "plugins-get-enabled" => Ok(plugins::enabled()),
             "plugins-open-dir" => {
@@ -333,14 +342,18 @@ fn vault_call(window: Option<&WebviewWindow>, name: &str, mut a: Args) -> Result
             if let Err(e) = inbox::follow_move(&v, a.str(0)?, a.str(1)?) {
                 eprintln!("[bandeja] ajustes sin actualizar: {e}");
             }
+            if let Err(e) = drafts::follow_move(&v, a.str(0)?, a.str(1)?) {
+                eprintln!("[borradores] sin mover: {e}");
+            }
             Ok(Value::Null)
         }
         "vault-delete" => {
             let path = a.str(0)?;
             // Primero una versión: si no se pudo guardar, no se borra.
             let saved = git::commit_under(&v.root, path, &tf("Antes de eliminar \"{name}\"", &[("name", display_name(path))]))?;
+            let draft = drafts::discard(&v, path)?;
             v.delete(path)?;
-            if saved.is_some() {
+            if saved.is_some() || draft {
                 core::push_later(v.root);
             }
             Ok(Value::Null)
@@ -354,6 +367,7 @@ fn vault_call(window: Option<&WebviewWindow>, name: &str, mut a: Args) -> Result
         }
         "vault-move-to" => {
             let to = core::known(a.str(1)?)?;
+            drafts::discard(&v, a.str(0)?)?; // el borrador viaja con el historial
             move_to_vault(&v.root, &to, a.str(0)?)?;
             core::push_later(v.root);
             core::push_later(to);
@@ -363,6 +377,16 @@ fn vault_call(window: Option<&WebviewWindow>, name: &str, mut a: Args) -> Result
         "vault-backlinks" => ok(v.backlinks(a.str(0)?)?),
         "vault-tags" => Ok(v.tags()?.into_iter().map(|(tag, count)| json!({"tag": tag, "count": count})).collect()),
         "vault-tasks" => ok(v.tasks()?),
+        "vault-views-get" => Ok(v.views()),
+        "vault-views-set" => ok(v.set_views(&a.raw(0))?),
+        "vault-table" => ok(v.table(a.opt(0).unwrap_or_default(), a.opt(1).unwrap_or_default())?),
+        "vault-graph" => v.graph(),
+        "vault-draft-get" => ok(drafts::get(&v, a.str(0)?)?),
+        "vault-draft-set" => {
+            let draft = serde_json::from_value(a.raw(1))?;
+            ok(drafts::set(&v, a.str(0)?, draft)?)
+        }
+        "vault-draft-discard" => ok(drafts::discard(&v, a.str(0)?)?),
         "vault-obsidian-config" => Ok(v.obsidian_config()),
         "vault-bookmarks-get" => ok(v.bookmarks()),
         "vault-bookmarks-set" => ok(v.set_bookmarks(settings::strings(&a.raw(0)))?),
@@ -538,6 +562,7 @@ fn git_call(name: &str, a: Args) -> Result<Value> {
         "git-remove-tag" => ok(git::remove_tag(dir, a.str(0)?)?),
         "git-note-history" => ok(git::note_history(dir, a.str(0)?)?),
         "git-note-versions" => ok(git::note_versions(dir, a.str(0)?)?),
+        "git-cloud-origin" => ok(git::cloud_origin(dir, a.str(0)?, a.str(1)?)?),
         "git-read-note-at" => ok(git::read_at(dir, a.str(0)?, a.str(1)?).ok().flatten()),
         "git-tree-at" => ok(git::tree_at(dir, a.str(0)?)?),
         "git-restore-tree" => ok(git::restore_tree(dir, a.str(0)?)?),

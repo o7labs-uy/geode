@@ -34,7 +34,9 @@ function ExternalPanel({
     iframe.style.position = 'fixed'
     iframe.style.display = 'block'
     iframe.style.border = 'none'
-    iframe.style.background = '#16161a'
+    // Nace oculto y sin clics (ver iframeHost): acá se muestra.
+    iframe.style.visibility = 'visible'
+    iframe.style.pointerEvents = 'auto'
     // z-index BAJO y acotado: el overlay opaco sólo debe tapar SU rectángulo de
     // panel-body dentro del dock, nunca las capas transitorias del host (tooltips
     // y autocompletado de CodeMirror, paleta, modales, toasts) que usan z-index
@@ -86,14 +88,9 @@ function ExternalPanel({
 
     return () => {
       window.cancelAnimationFrame(raf)
-      // Al cerrar/desmontar el panel se OCULTA el iframe (display:none, no sólo se
-      // mueve) para que no intercepte clics en otras zonas; sigue vivo off-screen.
-      iframe.style.display = 'none'
-      iframe.style.position = ''
-      iframe.style.left = ''
-      iframe.style.top = ''
-      iframe.style.width = ''
-      iframe.style.height = ''
+      // Al cerrar vuelve a su lugar: fuera de pantalla, sin clics y con tamaño
+      // (los bloques que mide el plugin lo necesitan). Sigue vivo.
+      Object.assign(iframe.style, { visibility: 'hidden', pointerEvents: 'none', left: '-10000px', top: '0', width: '800px', height: '600px' })
       iframe.style.zIndex = ''
     }
   }, [iframe, def.id])
