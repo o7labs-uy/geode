@@ -94,7 +94,10 @@ fn pid_alive(pid: u32) -> bool {
 }
 #[cfg(not(windows))]
 fn pid_alive(pid: u32) -> bool {
-    std::process::Command::new("kill").args(["-0", &pid.to_string()]).status().is_ok_and(|s| s.success())
+    // Un número que no entra (o el 0, que sería «mi grupo») no es de ningún proceso.
+    let Some(pid) = libc::pid_t::try_from(pid).ok().filter(|p| *p > 0) else { return false };
+    // Permiso denegado = existe pero es de otro usuario.
+    unsafe { libc::kill(pid, 0) == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM) }
 }
 
 /// true si quien lo tomó murió o si es demasiado viejo.
@@ -250,9 +253,10 @@ mod tests {
 
     #[test]
     fn paths_never_escape() {
-        let root = normalize(Path::new("C:/a/vault"));
+        let root = normalize(Path::new(if cfg!(windows) { "C:/a/vault" } else { "/a/vault" }));
         assert!(inside(&root, "x/../y.md").is_some());
-        for bad in ["../vault2/x", "x/../../y", "C:/windows/x", "/etc/x"] {
+        // En Unix «C:/…» es un nombre como cualquier otro: queda adentro.
+        for bad in ["../vault2/x", "x/../../y", "/etc/x", if cfg!(windows) { "C:/windows/x" } else { "/windows/x" }] {
             assert!(inside(&root, bad).is_none(), "{bad}");
         }
     }

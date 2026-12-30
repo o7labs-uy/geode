@@ -1431,6 +1431,7 @@ dependencies = [
  "futures-util",
  "git2",
  "keyring",
+ "libc",
  "open",
  "percent-encoding",
  "png",
