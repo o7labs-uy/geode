@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Geode es una app de notas en Markdown que guarda cada versión por vos. Gratis, de código abierto y sin conexión.">
 <meta property="og:title" content="Geode · Escribí sin miedo a perder nada">
-<meta property="og:description" content="Notas en Markdown con memoria: volvé a cualquier versión anterior. Para Windows, macOS y Linux.">
+<meta property="og:description" content="Notas en Markdown con memoria: volvé a cualquier versión anterior. Para Windows, y experimental en macOS y Linux.">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
 <style>html{color-scheme:light dark}[hidden]{display:none!important}body{margin:0}img{max-width:100%}</style>
 <title>Geode · Escribí sin miedo a perder nada</title>
@@ -15,23 +15,14 @@
 <style>
   /* Layout: hero en dos columnas (tesis + demo de línea de tiempo sobre anillos de ágata), luego bandas de ancho completo con contenido a 1120px. */
   :root {
-    --bg: #f5f3f8;
-    --surface: #ffffff;
-    --sunken: #ece8f2;
-    --line: #dcd5e6;
-    --fg: #1f1a28;
-    --muted: #625a70;
-    --accent: #6d3fe0;
-    --accent-fg: #ffffff;
-    --accent-soft: #e9e1fb;
-    --ok: #0f8f83;
-    --add-bg: #dff3ee;
-    --add-fg: #0b6b62;
-    --del-bg: #f8e1e4;
-    --del-fg: #a3283a;
-    --ring-a: #ebe5f4;
-    --ring-b: #f5f3f8;
-    --shadow: 0 1px 2px rgba(31, 26, 40, .06), 0 18px 48px -18px rgba(60, 30, 120, .25);
+    --bg: #f3f5f5; --surface: #ffffff; --sunken: #e9eced; --line: #d3d9da;
+    --fg: #15191a; --muted: #535d60;
+    /* --accent rellena botones; --ink es el mismo tono para texto y trazos. */
+    --accent: #eaa62b; --accent-fg: #1b1406; --ink: #855400; --accent-soft: #f6e8c9;
+    --em: var(--fg); --mark: #f1bd5c;
+    --ok: #1c7a50; --add-bg: #dcf0e4; --add-fg: #17633f; --del-bg: #f7e0dd; --del-fg: #9c2f24;
+    --ring-a: #e6eaeb; --ring-b: #f3f5f5;
+    --shadow: 0 1px 2px rgba(15, 20, 22, .06), 0 18px 44px -20px rgba(15, 20, 22, .28);
     --f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
     --f-body: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
     --f-note: "Source Serif 4", Georgia, "Times New Roman", serif;
@@ -40,21 +31,21 @@
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
-      --bg: #131017; --surface: #1c1822; --sunken: #18141e; --line: #2e2838;
-      --fg: #ece8f2; --muted: #a39bb2; --accent: #b794f6; --accent-fg: #1a1024;
-      --accent-soft: #2a2140; --ok: #2dd4bf;
-      --add-bg: #12302c; --add-fg: #5fe0cc; --del-bg: #3a1a22; --del-fg: #ff8fa0;
-      --ring-a: #1b1722; --ring-b: #131017;
+      --bg: #101314; --surface: #181c1e; --sunken: #141819; --line: #2b3235;
+      --fg: #e7ebeb; --muted: #9aa5a8;
+      --accent: #edb14a; --accent-fg: #1b1406; --ink: #edb14a; --accent-soft: #33291a;
+      --em: var(--accent); --mark: transparent; --ok: #5fc795; --add-bg: #17301f; --add-fg: #7fd6a8; --del-bg: #3a1d1a; --del-fg: #f59a8c;
+      --ring-a: #171b1d; --ring-b: #101314;
       --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 24px 60px -20px rgba(0, 0, 0, .7);
       color-scheme: dark;
     }
   }
   :root[data-theme="dark"] {
-    --bg: #131017; --surface: #1c1822; --sunken: #18141e; --line: #2e2838;
-    --fg: #ece8f2; --muted: #a39bb2; --accent: #b794f6; --accent-fg: #1a1024;
-    --accent-soft: #2a2140; --ok: #2dd4bf;
-    --add-bg: #12302c; --add-fg: #5fe0cc; --del-bg: #3a1a22; --del-fg: #ff8fa0;
-    --ring-a: #1b1722; --ring-b: #131017;
+    --bg: #101314; --surface: #181c1e; --sunken: #141819; --line: #2b3235;
+      --fg: #e7ebeb; --muted: #9aa5a8;
+      --accent: #edb14a; --accent-fg: #1b1406; --ink: #edb14a; --accent-soft: #33291a;
+      --em: var(--accent); --mark: transparent; --ok: #5fc795; --add-bg: #17301f; --add-fg: #7fd6a8; --del-bg: #3a1d1a; --del-fg: #f59a8c;
+      --ring-a: #171b1d; --ring-b: #101314;
     --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 24px 60px -20px rgba(0, 0, 0, .7);
     color-scheme: dark;
   }
@@ -74,7 +65,7 @@
     padding-right: max(16px, env(safe-area-inset-right, 0px));
   }
   .ico { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: 6px; }
 
   /* Navegación */
   .nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 20px; }
@@ -91,13 +82,13 @@
   .btn.primary { background: var(--accent); color: var(--accent-fg); }
   .btn.ghost { background: transparent; color: var(--fg); border-color: var(--line); }
   .btn.ghost:hover { background: var(--surface); }
-  .btn.sm { padding: 8px 14px; font-size: 14px; }
+  .btn.sm { min-height: 44px; padding: 8px 14px; font-size: 14px; }
 
   /* Hero */
   .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 56px; align-items: center; padding-block: 40px 88px; }
   .eyebrow { font-family: var(--f-mono); font-size: 12.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-  h1 { font-family: var(--f-display); font-weight: 800; font-size: clamp(44px, 6.4vw, 82px); line-height: .98; letter-spacing: -.035em; margin: 16px 0 22px; text-wrap: balance; }
-  h1 em { font-style: normal; color: var(--accent); }
+  h1 { font-family: var(--f-display); font-weight: 800; font-size: clamp(44px, 6.4vw, 82px); line-height: .98; letter-spacing: -.035em; margin: 0 0 22px; text-wrap: balance; }
+  h1 em { font-style: normal; color: var(--em); background: linear-gradient(transparent 64%, var(--mark) 64% 90%, transparent 90%); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
   .lede { font-size: 19.5px; color: var(--muted); max-width: 33em; margin: 0 0 30px; }
   .cta-row { display: flex; flex-wrap: wrap; gap: 12px; }
   .fine { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; color: var(--muted); }
@@ -119,7 +110,7 @@
   .chip { font-size: 12.5px; font-weight: 600; padding: 4px 10px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
   .chip .ico { width: 14px; height: 14px; }
   .chip.present { background: var(--add-bg); color: var(--add-fg); }
-  .chip.past { background: var(--accent-soft); color: var(--accent); }
+  .chip.past { background: var(--accent-soft); color: var(--ink); }
   .note { font-family: var(--f-note); font-size: 16.5px; line-height: 1.6; padding: 20px 24px 8px; min-height: 300px; }
   .note h3 { font-family: var(--f-note); font-size: 23px; font-weight: 600; margin: 0 0 8px; }
   .note h4 { font-family: var(--f-note); font-size: 17px; font-weight: 600; margin: 14px 0 4px; }
@@ -154,17 +145,44 @@
 
   .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; counter-reset: s; }
   .step { display: grid; gap: 10px; align-content: start; }
-  .step-n { font-family: var(--f-mono); font-size: 13px; color: var(--accent); }
+  .step-n { font-family: var(--f-mono); font-size: 13px; color: var(--ink); }
   .step h3 { font-family: var(--f-display); font-size: 22px; font-weight: 600; margin: 0; letter-spacing: -.01em; }
   .step p { margin: 0; color: var(--muted); }
   kbd { font-family: var(--f-mono); font-size: 13px; background: var(--sunken); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; color: var(--fg); }
 
-  .feats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
-  .feat { background: var(--surface); padding: 28px 26px; display: grid; gap: 10px; align-content: start; }
-  .feat .ico { width: 24px; height: 24px; color: var(--accent); }
-  .feat h3 { margin: 4px 0 0; font-size: 18.5px; font-weight: 600; font-family: var(--f-display); }
-  .feat p { margin: 0; color: var(--muted); font-size: 15.5px; }
-  .feat code { font-family: var(--f-mono); font-size: 13px; background: var(--sunken); border-radius: 5px; padding: 1px 5px; color: var(--fg); white-space: nowrap; }
+  .show { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 56px; align-items: center; margin-bottom: 72px; }
+  .show h3, .duo h3 { font-size: 27px; line-height: 1.15; font-weight: 600; letter-spacing: -.015em; margin: 0 0 12px; text-wrap: balance; }
+  .show p, .duo p { color: var(--muted); margin: 0 0 12px; max-width: 34em; }
+  .parts { padding: 14px 16px 18px; font-family: var(--f-note); }
+  .part { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: start; border-radius: 10px; padding: 4px 8px 4px 0; }
+  .part.open { background: var(--sunken); }
+  .part p { margin: 0; padding-block: 9px; color: var(--fg); font-size: 16.5px; }
+  .part h4 { margin: 0; padding-block: 7px; font-size: 21px; font-weight: 600; }
+  .clock { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: var(--ink); cursor: pointer; }
+  .clock:hover { background: var(--accent-soft); }
+  .clock .ico { width: 18px; height: 18px; }
+  .olds { grid-column: 2; display: grid; gap: 6px; padding-bottom: 10px; font-family: var(--f-body); }
+  .old { text-align: left; font: inherit; font-size: 14.5px; line-height: 1.4; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; cursor: pointer; }
+  .old:hover { border-color: var(--ink); }
+  .old small { display: block; color: var(--muted); font-size: 12.5px; }
+  .parts-msg { min-height: 24px; margin: 8px 0 0 44px !important; font-family: var(--f-body); font-size: 13.5px; color: var(--ok) !important; }
+
+  .duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 56px; margin-bottom: 72px; }
+  .duo .win { padding: 16px; margin-top: 20px; display: grid; gap: 10px; font-size: 15px; }
+  .say { background: var(--sunken); border-radius: 10px; padding: 10px 14px; }
+  .say.me { justify-self: end; background: var(--accent-soft); }
+  .cite { color: var(--ink); font-weight: 600; }
+  .meta { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--muted); }
+  .meta .ico { width: 16px; height: 16px; color: var(--ok); }
+  .file { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+  .file span { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .file .ico { width: 16px; height: 16px; color: var(--muted); }
+  .file small { color: var(--muted); font-size: 13px; text-align: right; }
+
+  .all { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px; border-top: 1px solid var(--line); padding-top: 40px; }
+  .all h3 { font-size: 18.5px; font-weight: 600; margin: 0 0 12px; }
+  .all ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: 15.5px; color: var(--muted); }
+  .all b { color: var(--fg); font-weight: 600; }
 
   .adv { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: center; }
   .adv p { color: var(--muted); font-size: 18px; margin: 0 0 14px; max-width: 32em; }
@@ -175,16 +193,16 @@
   .graph svg { display: block; width: 100%; min-width: 360px; height: auto; }
   .g-text { fill: var(--fg); font-family: var(--f-mono); font-size: 12.5px; }
   .g-muted { fill: var(--muted); font-family: var(--f-mono); font-size: 11.5px; }
-  .g-main { stroke: var(--accent); }
+  .g-main { stroke: var(--ink); }
   .g-branch { stroke: var(--ok); }
   .g-tag { fill: var(--accent-soft); }
-  .g-tag-t { fill: var(--accent); font-family: var(--f-mono); font-size: 11px; font-weight: 500; }
+  .g-tag-t { fill: var(--ink); font-family: var(--f-mono); font-size: 11px; font-weight: 500; }
 
   .mcp-card { display: grid; gap: 12px; }
   .mcp-row { display: grid; gap: 4px; }
   .mcp-who { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
   .mcp-msg { font-family: var(--f-body, inherit); font-size: 14.5px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
-  .mcp-tool { color: var(--accent); }
+  .mcp-tool { color: var(--ink); }
   .mcp-ver { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
   .mcp-ver .ico { width: 16px; height: 16px; min-width: 0; flex: none; display: inline-block; color: var(--ok); }
   .mcp-card { min-width: 0; overflow-wrap: anywhere; }
@@ -205,15 +223,15 @@
   .foot-links .ico { width: 16px; height: 16px; }
 
   @media (max-width: 900px) {
-    .hero, .adv, .dl { grid-template-columns: minmax(0, 1fr); gap: 36px; }
-    .steps, .feats { grid-template-columns: minmax(0, 1fr); }
+    .hero, .adv, .dl, .show, .duo { grid-template-columns: minmax(0, 1fr); gap: 36px; }
+    .steps, .all { grid-template-columns: minmax(0, 1fr); }
     .nav-links a:not(.btn) { display: none; }
     .dl { padding: 28px 22px; }
     section.band { padding-block: 64px; }
     .stage { padding: 14px; }
   }
   @media (min-width: 601px) and (max-width: 900px) {
-    .feats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .all { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (prefers-reduced-motion: reduce) {
     .btn { transition: none; }
@@ -225,21 +243,13 @@
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
-  <symbol id="i-code" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></symbol>
   <symbol id="i-github" viewBox="0 0 24 24"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
   <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
-  <symbol id="i-compare" viewBox="0 0 24 24"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><path d="M11 18H8a2 2 0 0 1-2-2V9"/></symbol>
-  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
-  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></symbol>
   <symbol id="i-folder" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></symbol>
-  <symbol id="i-blocks" viewBox="0 0 24 24"><rect width="7" height="7" x="14" y="3" rx="1"/><path d="M10 21V8a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5a1 1 0 0 0-1-1H3"/></symbol>
-  <symbol id="i-sigma" viewBox="0 0 24 24"><path d="M18 7V5a1 1 0 0 0-1-1H6.5a.5.5 0 0 0-.4.8l4.5 6a2 2 0 0 1 0 2.4l-4.5 6a.5.5 0 0 0 .4.8H17a1 1 0 0 0 1-1v-2"/></symbol>
-  <symbol id="i-workflow" viewBox="0 0 24 24"><rect width="8" height="8" x="3" y="3" rx="2"/><path d="M7 11v4a2 2 0 0 0 2 2h4"/><rect width="8" height="8" x="13" y="13" rx="2"/></symbol>
-  <symbol id="i-pdf" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></symbol>
   <symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></symbol>
   <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></symbol>
-  <symbol id="i-brain" viewBox="0 0 24 24"><path d="M12 18V5"/><path d="M15 13a4.17 4.17 0 0 1-3-4 4.17 4.17 0 0 1-3 4"/><path d="M17.598 6.5A3 3 0 1 0 12 5a3 3 0 1 0-5.598 1.5"/><path d="M17.997 5.125a4 4 0 0 1 2.526 5.77"/><path d="M18 18a4 4 0 0 0 2-7.464"/><path d="M19.967 17.483A4 4 0 1 1 12 18a4 4 0 1 1-7.967-.517"/><path d="M6 18a4 4 0 0 1-2-7.464"/><path d="M6.003 5.125a4 4 0 0 0-2.526 5.77"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/></symbol>
   <symbol id="i-forward" viewBox="0 0 24 24"><path d="m6 17 5-5-5-5"/><path d="m13 17 5-5-5-5"/></symbol>
 </svg>
 
@@ -257,11 +267,10 @@
 <main id="inicio">
   <div class="wrap hero">
     <div>
-      <div class="eyebrow">Notas en Markdown · con memoria</div>
       <h1>Escribí sin miedo a <em>perder nada.</em></h1>
       <p class="lede">Geode guarda cada versión de tus notas por vos. Borrá, reescribí, probá otra idea: siempre podés volver a cualquier momento anterior.</p>
       <div class="cta-row">
-        <a class="btn primary" href="#descargar"><svg class="ico"><use href="#i-download"/></svg>Descargar</a>
+        <a class="btn primary" id="dl-hero" href="#descargar"><svg class="ico"><use href="#i-download"/></svg><span>Descargar</span></a>
         <a class="btn ghost" href="https://github.com/o7labs-uy/geode"><svg class="ico"><use href="#i-github"/></svg>Ver en GitHub</a>
       </div>
       <div class="fine">
@@ -270,7 +279,7 @@
         <span><svg class="ico"><use href="#i-check"/></svg>Sin cuenta para empezar</span>
         <span><svg class="ico"><use href="#i-check"/></svg>MCP ready</span>
       </div>
-      <p class="also">Para Windows, macOS y Linux</p>
+      <p class="also">Para Windows. macOS y Linux, en versión experimental.</p>
     </div>
 
     <div class="stage">
@@ -299,7 +308,6 @@
   <section id="como-funciona" class="band">
     <div class="wrap">
       <div class="sec-head">
-        <div class="eyebrow">Cómo funciona</div>
         <h2>Cada versión queda guardada, como las capas de una geoda.</h2>
         <p>No tenés que aprender nada nuevo. Escribís como en cualquier editor y Geode se encarga de recordar.</p>
       </div>
@@ -325,20 +333,70 @@
 
   <section id="funciones" class="band">
     <div class="wrap">
-      <div class="sec-head">
-        <div class="eyebrow">Funciones</div>
-        <h2>Pensado para que experimentar no dé miedo.</h2>
+      <div class="sec-head"><h2>Todo lo que hace Geode.</h2></div>
+
+      <div class="show">
+        <div>
+          <h3>Volvé atrás un solo párrafo.</h3>
+          <p>¿El resto de la nota está bien y solo querés recuperar cómo empezaba? Tocá el reloj al lado de esa parte y elegí la versión.</p>
+          <p>Lo demás no se mueve, y lo que había hoy también queda guardado.</p>
+        </div>
+        <div class="win">
+          <div class="win-bar"><div class="tab"><svg class="ico" aria-hidden="true"><use href="#i-file"/></svg><span>Propuesta para Marta.md</span></div></div>
+          <div class="parts" id="parts"></div>
+        </div>
       </div>
-      <div class="feats">
-        <div class="feat"><svg class="ico"><use href="#i-history"/></svg><h3>Línea de tiempo</h3><p>Recorré todo tu cuaderno o una sola nota hacia atrás, en modo solo lectura, sin tocar el presente.</p></div>
-        <div class="feat"><svg class="ico"><use href="#i-compare"/></svg><h3>Comparar versiones</h3><p>Mirá qué cambió entre dos momentos, con lo agregado y lo quitado marcado en palabras y en color.</p></div>
-        <div class="feat"><svg class="ico"><use href="#i-clock"/></svg><h3>Copias automáticas</h3><p>Cada 5, 10, 15 o 30 minutos, solo si hubo cambios. También antes de volver al pasado o cerrar la app.</p></div>
-        <div class="feat"><svg class="ico"><use href="#i-cloud"/></svg><h3>Respaldo en la nube</h3><p>Opcional y privado. Un asistente te guía paso a paso; después tus versiones se respaldan solas.</p></div>
-        <div class="feat"><svg class="ico"><use href="#i-folder"/></svg><h3>Tus archivos son tuyos</h3><p>Notas en Markdown común, en una carpeta de tu computadora. Las podés abrir con cualquier otro editor.</p></div>
-        <div class="feat"><svg class="ico"><use href="#i-blocks"/></svg><h3>Extensible con plugins</h3><p>Comandos, paneles y extensiones del editor. Activá solo los que usás.</p></div>
-        <div class="feat"><svg class="ico"><use href="#i-sigma"/></svg><h3>Fórmulas LaTeX incluidas</h3><p>Escribí <code>$E = mc^2$</code> o un bloque <code>$$…$$</code> y se ve formateado al instante, con KaTeX. Sin instalar nada.</p></div>
-        <div class="feat"><svg class="ico"><use href="#i-workflow"/></svg><h3>Diagramas Mermaid incluidos</h3><p>Flujos, secuencias, Gantt y más, dibujados desde texto en un bloque <code>```mermaid</code>. Viven en tu nota y se versionan con ella.</p></div>
-        <div class="feat"><svg class="ico"><use href="#i-pdf"/></svg><h3>Exportar a PDF</h3><p>Cualquier nota, con sus fórmulas, diagramas e imágenes, en un PDF listo para compartir o imprimir.</p></div>
+
+      <div class="duo">
+        <div>
+          <h3>Preguntales a tus notas.</h3>
+          <p>El agente busca, responde y te dice de qué nota lo sacó. También crea y ordena notas si se lo pedís. Usa tu cuenta de Claude, ChatGPT o Gemini, o una clave de OpenRouter.</p>
+          <div class="win" role="img" aria-label="Ejemplo: se pregunta un precio y el agente responde citando la nota">
+            <div class="say me">¿A cuánto quedó lo de Marta?</div>
+            <div class="say">Quedó en $ 48.000, en dos pagos. <span class="cite">Propuesta para Marta</span></div>
+            <div class="meta"><svg class="ico" aria-hidden="true"><use href="#i-history"/></svg>Si cambia una nota, lo deshacés con un clic</div>
+          </div>
+        </div>
+        <div>
+          <h3>Tus llamadas, transcriptas y en su lugar.</h3>
+          <p>Una barra al borde de la pantalla transcribe la llamada en vivo. El texto llega a la Bandeja y, si querés, la IA lo separa en una nota por proyecto. En Windows, con tu clave de OpenRouter.</p>
+          <div class="win" role="img" aria-label="Ejemplo: una transcripción separada en dos notas de proyecto">
+            <div class="file"><span><svg class="ico" aria-hidden="true"><use href="#i-mic"/></svg>Llamada del martes</span><small>Bandeja</small></div>
+            <div class="file"><span><svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg>Proyectos / Marta</span><small>nota nueva</small></div>
+            <div class="file"><span><svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg>Proyectos / Mudanza</span><small>nota nueva</small></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="all">
+        <div><h3>Escribir</h3><ul>
+          <li><b>Vista previa en vivo</b>: al lado, en paneles divididos</li>
+          <li><b>Tablas</b> con editor tipo planilla</li>
+          <li><b>Fórmulas y diagramas</b>: LaTeX y Mermaid incluidos</li>
+          <li><b>Dictado por voz</b> con un atajo, aunque Geode no esté al frente</li>
+          <li><b>Corrector</b> en español con voseo e inglés, en Windows</li>
+        </ul></div>
+        <div><h3>Organizar</h3><ul>
+          <li><b>Enlaces entre notas</b> que se actualizan solos al mover o renombrar</li>
+          <li><b>Tareas</b>: todas las pendientes del cuaderno en un solo lugar</li>
+          <li><b>Búsqueda</b> en todo el texto, por etiqueta o por propiedad</li>
+          <li><b>Notas diarias</b> y plantillas</li>
+          <li><b>Varios cuadernos</b> para separar temas y mover notas con su historial</li>
+        </ul></div>
+        <div><h3>Cuidar</h3><ul>
+          <li><b>Copias automáticas</b>: solo cuando hubo cambios</li>
+          <li><b>Comparar versiones</b>: lo agregado y lo quitado, en palabras</li>
+          <li><b>Respaldo gratis</b> en tu GitHub privado, si lo activás</li>
+          <li><b>Varias computadoras</b>: sincronizadas sin pisar nada</li>
+          <li><b>Actualizaciones</b>: firmadas, que se instalan al reiniciar</li>
+        </ul></div>
+        <div><h3>Llevar y traer</h3><ul>
+          <li><b>Archivos .md comunes</b> en una carpeta tuya</li>
+          <li><b>Obsidian</b>: abrí tu bóveda tal cual está</li>
+          <li><b>PDF</b> de cualquier nota, con fórmulas e imágenes</li>
+          <li><b>Nota rápida</b> desde la bandeja del sistema</li>
+          <li><b>Plugins</b>: aislados del resto de la app</li>
+        </ul></div>
       </div>
     </div>
   </section>
@@ -346,7 +404,6 @@
   <section id="memoria-ia" class="band">
     <div class="wrap adv">
       <div>
-        <div class="eyebrow">MCP ready · Memoria para IA</div>
         <h2>La memoria de tus IAs, en tus notas.</h2>
         <p>Geode trae un servidor MCP integrado: Claude, ChatGPT, Cursor, Gemini o cualquier asistente compatible puede buscar y leer tu cuaderno, y guardar lo que vale la pena recordar. Te recomendamos usarlo como la memoria de todas tus IAs.</p>
         <ul>
@@ -373,7 +430,6 @@
   <section id="modo-avanzado" class="band">
     <div class="wrap adv">
       <div>
-        <div class="eyebrow">Modo Avanzado</div>
         <h2>Si sabés git, está todo ahí.</h2>
         <p>Por dentro, cada versión es un commit de git. Si nunca escuchaste esa palabra, no la vas a ver. Si la conocés, el Modo Avanzado te muestra el motor.</p>
         <ul>
@@ -386,12 +442,12 @@
         <svg viewBox="0 0 420 210" role="img" aria-label="Grafo con la rama main y una rama de prueba fusionada">
           <path class="g-main" d="M24 24 V186" stroke-width="2.5" fill="none"/>
           <path class="g-branch" d="M24 66 C24 86, 58 82, 58 102 V124 C58 144, 24 140, 24 160" stroke-width="2.5" fill="none"/>
-          <circle cx="24" cy="24" r="6" fill="var(--accent)"/>
-          <circle cx="24" cy="66" r="6" fill="var(--accent)"/>
+          <circle cx="24" cy="24" r="6" fill="var(--ink)"/>
+          <circle cx="24" cy="66" r="6" fill="var(--ink)"/>
           <circle cx="58" cy="102" r="6" fill="var(--ok)"/>
           <circle cx="58" cy="124" r="6" fill="var(--ok)"/>
-          <circle cx="24" cy="160" r="7" fill="var(--surface)" stroke="var(--accent)" stroke-width="2.5"/>
-          <circle cx="24" cy="186" r="6" fill="var(--accent)"/>
+          <circle cx="24" cy="160" r="7" fill="var(--surface)" stroke="var(--ink)" stroke-width="2.5"/>
+          <circle cx="24" cy="186" r="6" fill="var(--ink)"/>
           <text class="g-text" x="90" y="28">Versión final</text><text class="g-muted" x="230" y="28">a3f9c21</text>
           <rect class="g-tag" x="300" y="14" width="44" height="20" rx="5"/><text class="g-tag-t" x="310" y="28">v1.0</text>
           <text class="g-text" x="90" y="70">Con presupuesto</text><text class="g-muted" x="230" y="70">7be04d8</text>
@@ -408,9 +464,8 @@
     <div class="wrap">
       <div class="dl">
         <div>
-          <div class="eyebrow">Descargar</div>
           <h2>Empezá tu primer cuaderno en un click.</h2>
-          <p>Instalás, ponés un nombre y ya estás escribiendo. El respaldo en la nube lo activás cuando quieras.</p>
+          <p><span id="dl-ver"></span>Instalás, ponés un nombre y ya estás escribiendo. El respaldo en la nube lo activás cuando quieras.</p>
           <div class="cta-row">
             <a class="btn primary" href="https://github.com/o7labs-uy/geode/releases/latest"><svg class="ico"><use href="#i-download"/></svg>Descargar Geode</a>
             <a class="btn ghost" href="https://github.com/o7labs-uy/geode"><svg class="ico"><use href="#i-github"/></svg>Ver en GitHub</a>
@@ -418,9 +473,9 @@
           <p class="oss">Geode es de código abierto. Podés leer el código, reportar un problema o proponer una mejora en GitHub.</p>
         </div>
         <div class="platforms">
-          <div class="plat"><div><b>Windows 10 y 11</b><small>Instalador .exe</small></div><a class="btn ghost sm" href="https://github.com/o7labs-uy/geode/releases/latest">Descargar</a></div>
-          <div class="plat"><div><b>macOS 12 o posterior</b><small>.dmg · Apple Silicon · experimental</small></div><a class="btn ghost sm" href="https://github.com/o7labs-uy/geode/releases/latest">Descargar</a></div>
-          <div class="plat"><div><b>Linux</b><small>.AppImage · x64 · experimental</small></div><a class="btn ghost sm" href="https://github.com/o7labs-uy/geode/releases/latest">Descargar</a></div>
+          <div class="plat"><div><b>Windows 10 y 11</b><small>Instalador .exe</small></div><a data-os="win" aria-label="Descargar para Windows 10 y 11" class="btn ghost sm" href="https://github.com/o7labs-uy/geode/releases/latest">Descargar</a></div>
+          <div class="plat"><div><b>macOS 12 o posterior</b><small>.dmg · Apple Silicon · experimental</small></div><a data-os="mac" aria-label="Descargar para macOS 12 o posterior" class="btn ghost sm" href="https://github.com/o7labs-uy/geode/releases/latest">Descargar</a></div>
+          <div class="plat"><div><b>Linux</b><small>.AppImage · x64 · experimental</small></div><a data-os="linux" aria-label="Descargar para Linux" class="btn ghost sm" href="https://github.com/o7labs-uy/geode/releases/latest">Descargar</a></div>
           <p class="plat-note">En macOS, la primera vez que la abras: Ajustes del Sistema → Privacidad y seguridad → «Abrir igualmente». En Linux, dale permiso de ejecución al archivo .AppImage.</p>
         </div>
       </div>
@@ -526,6 +581,80 @@
       actions.appendChild(back); actions.appendChild(fwd);
     }
   }
+
+  // Volver atrás una sola parte: [actual, ...anteriores]. Al elegir una, la actual pasa a la lista.
+  var PARTS = [
+    { tag: 'h4', v: [['Hoy', 'Propuesta para Marta']] },
+    { tag: 'p', v: [['Hoy', 'Adjunto la propuesta solicitada para su consideración.'], ['Ayer, 18:20', 'Marta, te paso lo que charlamos: dos ambientes, listos en marzo.'], ['Lunes, 9:05', 'Hola Marta, acá va la propuesta.']] },
+    { tag: 'p', v: [['Hoy', 'Total: $ 48.000, en dos pagos.'], ['Lunes, 9:05', 'Total: $ 52.000, al contado.']] },
+    { tag: 'p', v: [['Hoy', 'La visita es el jueves a las 10.']] }
+  ];
+  var openPart = -1;
+  function renderParts(msg, focus) {
+    var box = document.getElementById('parts');
+    box.innerHTML = '';
+    PARTS.forEach(function (part, i) {
+      var row = document.createElement('div'), open = i === openPart;
+      row.className = 'part' + (open ? ' open' : '');
+      if (part.v.length > 1) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'clock';
+        b.setAttribute('aria-label', 'Versiones anteriores de: ' + part.v[0][1]);
+        b.setAttribute('aria-expanded', open);
+        b.innerHTML = '<svg class="ico"><use href="#i-history"/></svg>';
+        b.onclick = function () { openPart = open ? -1 : i; renderParts('', i); };
+        row.appendChild(b);
+      } else { row.appendChild(document.createElement('span')); }
+      var text = document.createElement(part.tag);
+      text.textContent = part.v[0][1];
+      row.appendChild(text);
+      if (open) {
+        var olds = document.createElement('div');
+        olds.className = 'olds';
+        part.v.slice(1).forEach(function (old, k) {
+          var o = document.createElement('button'), when = document.createElement('small');
+          o.type = 'button'; o.className = 'old';
+          when.textContent = old[0]; o.appendChild(when); o.appendChild(document.createTextNode(old[1]));
+          o.onclick = function () {
+            part.v.unshift(part.v.splice(k + 1, 1)[0]);
+            openPart = -1;
+            renderParts('Listo. Lo que había antes sigue en el reloj.', i);
+          };
+          olds.appendChild(o);
+        });
+        row.appendChild(olds);
+      }
+      box.appendChild(row);
+      if (i === focus) row.querySelector('.clock').focus({ preventScroll: true });
+    });
+    var m = document.createElement('p');
+    m.className = 'parts-msg'; m.setAttribute('role', 'status');
+    m.textContent = msg || '';
+    box.appendChild(m);
+  }
+  openPart = 1;
+  renderParts();
+
+  // Enlaces directos al instalador de la última versión; si GitHub no responde, quedan los de la página de versiones.
+  var OS = { win: [/\.exe$/i, 'Windows'], mac: [/\.dmg$/i, 'macOS'], linux: [/\.AppImage$/i, 'Linux'] };
+  fetch('https://api.github.com/repos/o7labs-uy/geode/releases/latest')
+    .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+    .then(function (rel) {
+      var ua = navigator.userAgent;
+      var mine = /Windows/.test(ua) ? 'win' : /Macintosh/.test(ua) && !navigator.maxTouchPoints ? 'mac' : /Linux/.test(ua) && !/Android/.test(ua) ? 'linux' : '';
+      document.getElementById('dl-ver').textContent = 'Versión ' + rel.tag_name.replace(/^v/, '') + '. ';
+      Object.keys(OS).forEach(function (k) {
+        var files = rel.assets.filter(function (a) { return OS[k][0].test(a.name); });
+        var f = files.filter(function (a) { return k !== 'mac' || /arm64|aarch64/i.test(a.name); })[0] || files[0];
+        if (!f) return;
+        document.querySelector('[data-os="' + k + '"]').href = f.browser_download_url;
+        if (k === mine) {
+          var hero = document.getElementById('dl-hero');
+          hero.href = f.browser_download_url;
+          hero.querySelector('span').textContent = 'Descargar para ' + OS[k][1];
+        }
+      });
+    }).catch(function () {});
 
   scrub.addEventListener('input', function () { render(+scrub.value); });
   render(PRESENT);
