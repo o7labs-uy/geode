@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { JSX } from 'react'
-import { X, Cloud, CloudOff, RefreshCw } from 'lucide-react'
+import { X, CloudOff, RefreshCw } from 'lucide-react'
 import type { DeviceFlowStart } from '@shared/ipc'
+import { useEscape } from './useEscape'
 import { t } from '@shared/i18n'
 
 /**
@@ -24,6 +25,7 @@ export function BackupWizard({
   onDone: () => void
   onClose: () => void
 }): JSX.Element {
+  useEscape(onClose)
   const [connected, setConnected] = useState(githubConnected)
   const [device, setDevice] = useState<DeviceFlowStart | null>(null)
   const [connecting, setConnecting] = useState(false)
@@ -89,7 +91,7 @@ export function BackupWizard({
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+      <div className="modal newvault-modal" onClick={(e) => e.stopPropagation()}>
         <div className="nv-head">
           <h2>{t('Respaldar en la nube')}</h2>
           <button className="icon-btn" onClick={onClose} aria-label={t('Cerrar')}>
@@ -99,26 +101,25 @@ export function BackupWizard({
 
         {device ? (
           // ── Device flow: código + espera, sin jerga OAuth ──
-          <div className="device-box">
+          <div className="nv-body nv-connect">
             <p>{t('Escribí este código en la página que se abrió para conectar tu cuenta:')}</p>
-            <div className="device-code">{device.userCode}</div>
-            <p className="hint">
-              <RefreshCw size={16} className="spin" /> {t('Esperando que autorices…')}
-            </p>
+            <b className="nv-code">{device.userCode}</b>
+            <p className="hint">{t('Esperando que autorices…')}</p>
           </div>
         ) : connected ? (
           // ── Respaldo en curso o reintento tras error ──
-          <div className="device-box">
-            {busy ? (
-              <p>
-                <RefreshCw size={16} className="spin" /> {t('Guardando tu primera copia en la nube…')}
-              </p>
-            ) : (
+          busy ? (
+            <div className="nv-body nv-connect">
+              <RefreshCw size={24} strokeWidth={1.5} className="spin" />
+              <p>{t('Guardando tu primera copia en la nube…')}</p>
+            </div>
+          ) : (
+            <div className="nv-actions">
               <button className="primary" autoFocus onClick={() => void runEnable()}>
-                <Cloud size={16} /> {t('Reintentar')}
+                {t('Reintentar')}
               </button>
-            )}
-          </div>
+            </div>
+          )
         ) : (
           // ── Elección de camino: cuenta existente o crear una gratis ──
           <div className="nv-body">
@@ -127,43 +128,26 @@ export function BackupWizard({
                 'Para respaldar tu cuaderno necesitás una cuenta. Es gratis y solo vos podés ver tus copias.'
               )}
             </p>
-            <p className="hint">
-              {t(
-                'Usamos GitHub, un servicio gratuito y seguro para guardar tus copias. Tus cuadernos quedan privados: solo vos los ves.'
-              )}
-            </p>
-
-            <div className="nv-actions">
-              <button
-                className="primary"
-                autoFocus
-                disabled={connecting}
-                onClick={() => void connect()}
-              >
-                {connecting ? <RefreshCw size={16} className="spin" /> : <Cloud size={16} />}{' '}
-                {t('Ya tengo cuenta')}
-              </button>
-              <button className="link-btn" onClick={() => void startSignup()}>
-                {t('Crear una gratis')}
-              </button>
-            </div>
-
-            {signupStarted && (
-              // La checklist permanece visible al volver del navegador (no se
-              // desmonta): guía los 2 pasos y ofrece el CTA "Conectar cuenta".
+            {signupStarted ? (
+              // La checklist permanece visible al volver del navegador (no se desmonta).
               <div className="device-box">
                 <p>{t('1. Creá tu cuenta gratis en la página que se abrió en tu navegador.')}</p>
                 <p>{t('2. Cuando termines, volvé acá y tocá "Conectar cuenta".')}</p>
-                <button
-                  className="primary"
-                  disabled={connecting}
-                  onClick={() => void connect()}
-                >
-                  {connecting ? <RefreshCw size={16} className="spin" /> : <Cloud size={16} />}{' '}
-                  {t('Conectar cuenta')}
-                </button>
               </div>
+            ) : (
+              <p className="hint">
+                {t(
+                  'Usamos GitHub, un servicio gratuito y seguro para guardar tus copias. Tus cuadernos quedan privados: solo vos los ves.'
+                )}
+              </p>
             )}
+            <div className="nv-actions">
+              <button onClick={() => void startSignup()}>{t('Crear una gratis')}</button>
+              <button className="primary" autoFocus disabled={connecting} onClick={() => void connect()}>
+                {connecting && <RefreshCw size={14} className="spin" />}
+                {signupStarted ? t('Conectar cuenta') : t('Ya tengo cuenta')}
+              </button>
+            </div>
           </div>
         )}
 

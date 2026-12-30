@@ -3,6 +3,7 @@ import type { JSX } from 'react'
 import { Sparkles, AlertTriangle } from 'lucide-react'
 import type { EditorContext } from './editor/CodeMirrorEditor'
 import { friendlyAiError } from './ai/friendlyError'
+import { useEscape } from './useEscape'
 import { t } from '@shared/i18n'
 
 interface AiPromptModalProps {
@@ -31,6 +32,7 @@ const actionsCursor = (): { label: string; instruction: string }[] => [
  * sin selección, inserta en el cursor usando el contexto previo.
  */
 export function AiPromptModal({ context, onInsert, onClose }: AiPromptModalProps): JSX.Element {
+  useEscape(onClose)
   const [instruction, setInstruction] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)

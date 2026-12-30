@@ -11,6 +11,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Las secciones de la barra lateral arrancan **cerradas**, salvo el Explorador y los archivos de la bandeja. Las que ya abriste o cerraste quedan como las dejaste.
 - Las **carpetas** del Explorador arrancan cerradas, y Geode recuerda las que dejaste abiertas en cada cuaderno.
 - El diálogo **Nuevo cuaderno** es más prolijo: las tres opciones van en un solo selector y ya no cambia de tamaño al pasar de una a otra. Se cierra con Escape.
+- **Diálogos y Ajustes más parejos**: los botones, campos y títulos tienen el mismo tamaño en toda la app, Cancelar mide lo mismo que la acción principal y lo que no se puede usar se ve apagado. En Ajustes, el tema y el idioma son selectores y todo lo que se prende y apaga es un interruptor. «Respaldar en la nube» muestra las dos opciones como botones. Ajustes y todos los diálogos se cierran con Escape.
 - **La ayuda la da el agente**: preguntale cómo se hace algo en Geode y te explica los pasos, con tus atajos. Ajustes → Ayuda lo cuenta y tiene el tour de la ventana, que antes era el botón de ayuda.
 
 ## [2.0.0] - 2026-12-30

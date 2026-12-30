@@ -16,6 +16,7 @@ import { CLI_ENGINES, CLI_SPECS } from '@shared/aiEngines'
 import { BUILTIN_PLUGINS } from './plugins'
 import { getThemePref, setThemePref, type ThemePref } from './theme'
 import { LOCALES, getLocale, t, type LocalePref } from '@shared/i18n'
+import { useEscape } from './useEscape'
 import { tx } from './i18n'
 import { PREF_FORMAT_TOOLBAR, PREF_SPELLCHECK, useBoolPref } from './prefs'
 import { InboxSettings } from './InboxSettings'
@@ -50,6 +51,7 @@ function perMillion(perToken: string | null): string {
 
 /** Ajustes de IA: API key de OpenRouter, modelo (con precios) y activación. */
 export function SettingsModal({ initialSection = 'ai', onClose, onShowTour, onAskAgent, onConfigChange }: SettingsModalProps): JSX.Element {
+  useEscape(onClose)
   const [section, setSection] = useState<Section>(initialSection)
   const [themePref, setThemePrefState] = useState<ThemePref>(getThemePref)
   const [langPref, setLangPref] = useState<LocalePref>('system')
@@ -368,7 +370,7 @@ export function SettingsModal({ initialSection = 'ai', onClose, onShowTour, onAs
                 </p>
 
                 <div className="field-label">{t('Apariencia')}</div>
-                <div className="theme-choices" role="radiogroup" aria-label={t('Tema')}>
+                <div className="segmented" role="radiogroup" aria-label={t('Tema')}>
                   {([
                     ['sistema', t('Como el sistema'), Monitor],
                     ['claro', t('Claro'), Sun],
@@ -378,7 +380,6 @@ export function SettingsModal({ initialSection = 'ai', onClose, onShowTour, onAs
                       key={value}
                       role="radio"
                       aria-checked={themePref === value}
-                      className={themePref === value ? 'active' : ''}
                       onClick={() => {
                         setThemePref(value)
                         setThemePrefState(value)
@@ -390,13 +391,12 @@ export function SettingsModal({ initialSection = 'ai', onClose, onShowTour, onAs
                 </div>
 
                 <div className="field-label">{t('Idioma')}</div>
-                <div className="theme-choices" role="radiogroup" aria-label={t('Idioma')}>
+                <div className="segmented" role="radiogroup" aria-label={t('Idioma')}>
                   {([['system', t('Como el sistema')], ...LOCALES.map((l) => [l.id, l.label])] as [LocalePref, string][]).map(([value, label]) => (
                     <button
                       key={value}
                       role="radio"
                       aria-checked={langPref === value}
-                      className={langPref === value ? 'active' : ''}
                       onClick={() => void changeLanguage(value)}
                     >
                       <Languages size={14} /> {label}
@@ -408,11 +408,9 @@ export function SettingsModal({ initialSection = 'ai', onClose, onShowTour, onAs
                 <label className="switch-row">
                   <input
                     type="checkbox"
-                    className="switch-input"
                     checked={formatToolbar}
                     onChange={(e) => setFormatToolbar(e.target.checked)}
                   />
-                  <span className="switch-track" aria-hidden="true" />
                   <span className="switch-text">{formatToolbar ? t('Visible arriba del editor') : t('Oculta (los atajos siguen funcionando)')}</span>
                 </label>
 
@@ -420,12 +418,10 @@ export function SettingsModal({ initialSection = 'ai', onClose, onShowTour, onAs
                 <label className="switch-row">
                   <input
                     type="checkbox"
-                    className="switch-input"
                     checked={spellcheck && spellLangs?.length !== 0}
                     disabled={spellLangs?.length === 0}
                     onChange={(e) => setSpellcheck(e.target.checked)}
                   />
-                  <span className="switch-track" aria-hidden="true" />
                   <span className="switch-text">{spellText()}</span>
                 </label>
 
@@ -435,11 +431,9 @@ export function SettingsModal({ initialSection = 'ai', onClose, onShowTour, onAs
                 <label className="switch-row">
                   <input
                     type="checkbox"
-                    className="switch-input"
                     checked={advanced}
                     onChange={(e) => void changeAdvanced(e.target.checked)}
                   />
-                  <span className="switch-track" aria-hidden="true" />
                   <span className="switch-text">{advanced ? t('Activado') : t('Desactivado')}</span>
                 </label>
               </section>
@@ -699,7 +693,7 @@ export function SettingsModal({ initialSection = 'ai', onClose, onShowTour, onAs
                     <p className="hint">{t('Esperando que autorices…')}</p>
                   </div>
                 ) : (
-                  <button onClick={() => void connectGithub()} disabled={connecting}>
+                  <button className="primary" onClick={() => void connectGithub()} disabled={connecting}>
                     {connecting ? t('conectando…') : t('Conectar mi cuenta')}
                   </button>
                 )}

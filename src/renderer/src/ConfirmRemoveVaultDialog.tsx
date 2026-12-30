@@ -76,7 +76,7 @@ export function ConfirmRemoveVaultDialog({
               {t('Quitar y enviar a la papelera')}
             </button>
           ) : (
-            <button onClick={() => onConfirm(false)}>{t('Quitar de la lista')}</button>
+            <button className="primary" onClick={() => onConfirm(false)}>{t('Quitar de la lista')}</button>
           )}
         </div>
       </div>

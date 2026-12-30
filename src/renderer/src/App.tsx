@@ -2121,7 +2121,7 @@ export function App(): JSX.Element {
             if (e.key === 'Enter') void createLocalVault()
           }}
         />
-        <button className="primary" disabled={creating} onClick={() => void createLocalVault()}>
+        <button className="primary" style={{ width: 320 }} disabled={creating} onClick={() => void createLocalVault()}>
           {creating ? (
             <>
               <RefreshCw size={16} className="spin" />

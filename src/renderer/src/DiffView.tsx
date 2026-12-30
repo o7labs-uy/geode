@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { JSX } from 'react'
 import { X, FilePlus2, FilePen, FileMinus2 } from 'lucide-react'
 import type { FileDiff } from '@shared/ipc'
+import { useEscape } from './useEscape'
 import { t } from '@shared/i18n'
 
 interface DiffViewProps {
@@ -15,6 +16,7 @@ interface DiffViewProps {
 
 /** Visor de cambios de una versión respecto de su padre (diff por archivo). */
 export function DiffView({ oid, date, label, onClose }: DiffViewProps): JSX.Element {
+  useEscape(onClose)
   const [diffs, setDiffs] = useState<FileDiff[] | null>(null)
 
   useEffect(() => {

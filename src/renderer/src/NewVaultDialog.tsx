@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { JSX } from 'react'
 import { CloudDownload, CloudOff, Plus, X, Lock, Globe, RefreshCw, Cloud, HardDrive, FolderCog, AlertTriangle } from 'lucide-react'
 import type { DeviceFlowStart, GithubRepoInfo, VaultInfo } from '@shared/ipc'
+import { useEscape } from './useEscape'
 import { t } from '@shared/i18n'
 
 /** Pestañas del diálogo: local (sin cuenta), traer de GitHub o crear con respaldo. */
@@ -73,14 +74,7 @@ export function NewVaultDialog({
     void window.geode.vault.defaultLocation().then((d) => setLocation((cur) => cur ?? d))
   }, [])
 
-  // En la ventana y no en el diálogo: tiene que andar aunque no haya nada enfocado.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  useEscape(onClose)
 
   // Elige la ubicación (no crea nada): el cuaderno se crea recién con "Crear y abrir".
   const chooseLocation = async (): Promise<void> => {
@@ -165,7 +159,7 @@ export function NewVaultDialog({
           </button>
         </div>
 
-        <div className="nv-tabs" role="group" aria-label={t('Nuevo cuaderno')}>
+        <div className="segmented" role="group" aria-label={t('Nuevo cuaderno')}>
           <button aria-pressed={mode === 'local'} onClick={() => setMode('local')}>
             <HardDrive size={14} /> {t('En este equipo')}
           </button>
