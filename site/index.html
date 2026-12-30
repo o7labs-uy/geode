@@ -7,47 +7,26 @@
 <meta property="og:title" content="Geode · Escribí sin miedo a perder nada">
 <meta property="og:description" content="Notas en Markdown con memoria: volvé a cualquier versión anterior. Para Windows, y experimental en macOS y Linux.">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
-<style>html{color-scheme:light dark}[hidden]{display:none!important}body{margin:0}img{max-width:100%}</style>
+<style>html{color-scheme:dark;background:#101314}[hidden]{display:none!important}body{margin:0}img{max-width:100%}</style>
 <title>Geode · Escribí sin miedo a perder nada</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
-  /* Layout: hero en dos columnas (tesis + demo de línea de tiempo sobre anillos de ágata), luego bandas de ancho completo con contenido a 1120px. */
+  /* Layout: hero en dos columnas (tesis + demo de la línea de tiempo), luego bandas de ancho completo con contenido a 1120px. */
   :root {
-    --bg: #f3f5f5; --surface: #ffffff; --sunken: #e9eced; --line: #d3d9da;
-    --fg: #15191a; --muted: #535d60;
-    /* --accent rellena botones; --ink es el mismo tono para texto y trazos. */
-    --accent: #eaa62b; --accent-fg: #1b1406; --ink: #855400; --accent-soft: #f6e8c9;
-    --em: var(--fg); --mark: #f1bd5c;
-    --ok: #1c7a50; --add-bg: #dcf0e4; --add-fg: #17633f; --del-bg: #f7e0dd; --del-fg: #9c2f24;
-    --ring-a: #e6eaeb; --ring-b: #f3f5f5;
-    --shadow: 0 1px 2px rgba(15, 20, 22, .06), 0 18px 44px -20px rgba(15, 20, 22, .28);
-    --f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
-    --f-body: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
-    --f-note: "Source Serif 4", Georgia, "Times New Roman", serif;
-    --f-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
-    --wrap: 1120px;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --bg: #101314; --surface: #181c1e; --sunken: #141819; --line: #2b3235;
-      --fg: #e7ebeb; --muted: #9aa5a8;
-      --accent: #edb14a; --accent-fg: #1b1406; --ink: #edb14a; --accent-soft: #33291a;
-      --em: var(--accent); --mark: transparent; --ok: #5fc795; --add-bg: #17301f; --add-fg: #7fd6a8; --del-bg: #3a1d1a; --del-fg: #f59a8c;
-      --ring-a: #171b1d; --ring-b: #101314;
-      --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 24px 60px -20px rgba(0, 0, 0, .7);
-      color-scheme: dark;
-    }
-  }
-  :root[data-theme="dark"] {
+    /* La página es siempre oscura. */
     --bg: #101314; --surface: #181c1e; --sunken: #141819; --line: #2b3235;
-      --fg: #e7ebeb; --muted: #9aa5a8;
-      --accent: #edb14a; --accent-fg: #1b1406; --ink: #edb14a; --accent-soft: #33291a;
-      --em: var(--accent); --mark: transparent; --ok: #5fc795; --add-bg: #17301f; --add-fg: #7fd6a8; --del-bg: #3a1d1a; --del-fg: #f59a8c;
-      --ring-a: #171b1d; --ring-b: #101314;
+    --fg: #e7ebeb; --muted: #9aa5a8;
+    --accent: #edb14a; --accent-fg: #1b1406; --ink: #edb14a; --accent-soft: #33291a;
+    --ok: #5fc795; --add-bg: #17301f; --add-fg: #7fd6a8; --del-bg: #3a1d1a; --del-fg: #f59a8c;
+    --past: #2dd4bf; /* en la app, todo lo que es del pasado */
     --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 24px 60px -20px rgba(0, 0, 0, .7);
     color-scheme: dark;
+    --f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+    --f-body: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+    --f-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+    --wrap: 1120px;
   }
 
   * { box-sizing: border-box; }
@@ -85,10 +64,9 @@
   .btn.sm { min-height: 44px; padding: 8px 14px; font-size: 14px; }
 
   /* Hero */
-  .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 56px; align-items: center; padding-block: 40px 88px; }
-  .eyebrow { font-family: var(--f-mono); font-size: 12.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 48px; align-items: center; padding-block: 40px 88px; }
   h1 { font-family: var(--f-display); font-weight: 800; font-size: clamp(44px, 6.4vw, 82px); line-height: .98; letter-spacing: -.035em; margin: 0 0 22px; text-wrap: balance; }
-  h1 em { font-style: normal; color: var(--em); background: linear-gradient(transparent 64%, var(--mark) 64% 90%, transparent 90%); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  h1 em { font-style: normal; color: var(--accent); }
   .lede { font-size: 19.5px; color: var(--muted); max-width: 33em; margin: 0 0 30px; }
   .cta-row { display: flex; flex-wrap: wrap; gap: 12px; }
   .fine { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; color: var(--muted); }
@@ -96,45 +74,39 @@
   .fine .ico { width: 16px; height: 16px; color: var(--ok); }
 
   /* Demo de la línea de tiempo, sobre anillos de ágata */
-  .stage { position: relative; padding: 28px; border-radius: 28px; isolation: isolate; min-width: 0; }
-  .stage::before {
-    content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
-    background: repeating-radial-gradient(ellipse at 70% 40%, var(--ring-a) 0 14px, var(--ring-b) 14px 30px);
-    mask-image: radial-gradient(ellipse at 60% 45%, #000 40%, transparent 78%);
-    -webkit-mask-image: radial-gradient(ellipse at 60% 45%, #000 40%, transparent 78%);
-  }
   .win { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
   .win-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--sunken); }
   .tab { font-size: 13.5px; font-weight: 600; display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .tab .ico { width: 16px; height: 16px; }
   .tab span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .chip { font-size: 12.5px; font-weight: 600; padding: 4px 10px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-  .chip .ico { width: 14px; height: 14px; }
-  .chip.present { background: var(--add-bg); color: var(--add-fg); }
-  .chip.past { background: var(--accent-soft); color: var(--ink); }
-  .note { font-family: var(--f-note); font-size: 16.5px; line-height: 1.6; padding: 20px 24px 8px; min-height: 300px; }
-  .note h3 { font-family: var(--f-note); font-size: 23px; font-weight: 600; margin: 0 0 8px; }
-  .note h4 { font-family: var(--f-note); font-size: 17px; font-weight: 600; margin: 14px 0 4px; }
-  .note p { margin: 2px 0; }
-  .note .add { background: var(--add-bg); color: var(--add-fg); border-radius: 4px; padding: 0 4px; margin-inline: -4px; }
-  .note .del { background: var(--del-bg); color: var(--del-fg); text-decoration: line-through; border-radius: 4px; padding: 0 4px; margin-inline: -4px; }
-  .note.past { color: var(--muted); }
-  .diff-key { display: flex; gap: 14px; padding: 6px 24px 14px; font-size: 12.5px; color: var(--muted); }
-  .diff-key b { font-weight: 600; }
-  .diff-key .k-add { color: var(--add-fg); }
-  .diff-key .k-del { color: var(--del-fg); }
+  .win button { font-family: var(--f-body); cursor: pointer; }
+  .mini { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 12px; font-size: 13.5px; font-weight: 600; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; white-space: nowrap; }
+  .mini:hover { border-color: var(--muted); }
+  .mini:disabled { opacity: .45; cursor: default; }
+  .mini.go { background: var(--past); border-color: var(--past); color: #06231f; }
+  .mini .ico { width: 15px; height: 15px; }
 
-  .timeline { border-top: 1px solid var(--line); padding: 16px 20px 18px; display: grid; gap: 12px; }
-  .tl-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-  .tl-when { font-family: var(--f-mono); font-size: 12.5px; color: var(--muted); }
-  .tl-name { font-weight: 600; font-size: 15px; }
-  input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; }
-  .ticks { display: grid; grid-template-columns: repeat(4, 1fr); font-family: var(--f-mono); font-size: 11.5px; color: var(--muted); }
-  .ticks span:nth-child(2) { text-align: center; transform: translateX(-17%); }
-  .ticks span:nth-child(3) { text-align: center; transform: translateX(17%); }
-  .ticks span:last-child { text-align: right; }
-  .tl-actions { display: flex; gap: 8px; flex-wrap: wrap; min-height: 34px; align-items: center; }
-  .tl-msg { font-size: 13.5px; color: var(--ok); display: inline-flex; gap: 6px; align-items: center; }
-  .tl-msg .ico { width: 16px; height: 16px; }
+  /* Pantalla: viajar en el tiempo (como en la app: lista de versiones y aviso arriba) */
+  .travel { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; min-height: 64px; padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+  .travel.past { background: color-mix(in srgb, var(--past) 13%, var(--surface)); border-color: color-mix(in srgb, var(--past) 40%, var(--line)); }
+  .travel b { color: var(--past); }
+  .travel .say-it { flex: 1 1 150px; min-width: 0; }
+  .app { display: grid; grid-template-columns: 200px minmax(0, 1fr); min-height: 370px; }
+  .side { border-right: 1px solid var(--line); background: var(--sunken); }
+  .side-h { font-size: 12.5px; font-weight: 600; color: var(--muted); padding: 12px 14px 8px; }
+  .ver { display: block; width: 100%; text-align: left; border: 0; border-left: 3px solid transparent; background: none; color: var(--fg); padding: 9px 12px 9px 11px; }
+  .ver:hover { background: var(--surface); }
+  .ver[aria-pressed="true"] { border-left-color: var(--past); background: color-mix(in srgb, var(--past) 11%, transparent); }
+  .ver span { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 14px; }
+  .ver small { font-size: 12px; color: var(--muted); }
+  .ver i { font-style: normal; font-size: 11.5px; padding: 1px 7px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
+  .ver i.on { background: var(--past); border-color: var(--past); color: #06231f; font-weight: 600; }
+  .note { padding: 20px 24px; font-size: 15.5px; min-width: 0; }
+  .note h3 { font-size: 23px; font-weight: 600; margin: 0 0 10px; }
+  .note h4 { font-size: 17px; font-weight: 600; margin: 16px 0 6px; }
+  .note ul { margin: 0; padding-left: 20px; }
+  .note li { margin: 3px 0; }
+
   .stage-cap { margin: 14px 4px 0; font-size: 13.5px; color: var(--muted); text-align: center; }
 
   /* Secciones */
@@ -153,31 +125,42 @@
   .show { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 56px; align-items: center; margin-bottom: 72px; }
   .show h3, .duo h3 { font-size: 27px; line-height: 1.15; font-weight: 600; letter-spacing: -.015em; margin: 0 0 12px; text-wrap: balance; }
   .show p, .duo p { color: var(--muted); margin: 0 0 12px; max-width: 34em; }
-  .parts { padding: 14px 16px 18px; font-family: var(--f-note); }
-  .part { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: start; border-radius: 10px; padding: 4px 8px 4px 0; }
-  .part.open { background: var(--sunken); }
-  .part p { margin: 0; padding-block: 9px; color: var(--fg); font-size: 16.5px; }
-  .part h4 { margin: 0; padding-block: 7px; font-size: 21px; font-weight: 600; }
-  .clock { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: var(--ink); cursor: pointer; }
-  .clock:hover { background: var(--accent-soft); }
-  .clock .ico { width: 18px; height: 18px; }
-  .olds { grid-column: 2; display: grid; gap: 6px; padding-bottom: 10px; font-family: var(--f-body); }
-  .old { text-align: left; font: inherit; font-size: 14.5px; line-height: 1.4; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; cursor: pointer; }
-  .old:hover { border-color: var(--ink); }
-  .old small { display: block; color: var(--muted); font-size: 12.5px; }
-  .parts-msg { min-height: 24px; margin: 8px 0 0 44px !important; font-family: var(--f-body); font-size: 13.5px; color: var(--ok) !important; }
+  /* Pantalla: volver atrás un párrafo */
+  .doc { padding: 16px 16px 16px 0; font: 14px/1.6 var(--f-mono); min-height: 210px; overflow-wrap: anywhere; }
+  .part { position: relative; padding: 8px 10px 8px 52px; margin-bottom: 6px; }
+  .part.hot { background: color-mix(in srgb, var(--past) 11%, transparent); box-shadow: inset 2px 0 0 var(--past); }
+  .part.rest { color: var(--muted); }
+  .part.head { font-weight: 700; }
+  .clock { position: absolute; left: 4px; top: 0; width: 44px; height: 40px; display: grid; place-items: center; border: 0; background: none; color: var(--past); opacity: 0; }
+  .part.hot .clock, .clock:focus-visible { opacity: 1; }
+  .clock span { display: grid; place-items: center; width: 28px; height: 26px; border-radius: 6px; background: color-mix(in srgb, var(--past) 16%, var(--surface)); border: 1px solid var(--past); }
+  .clock .ico { width: 15px; height: 15px; }
+  .doc ins { text-decoration: none; background: color-mix(in srgb, var(--past) 26%, transparent); border-radius: 3px; }
+  .doc del { color: var(--muted); }
+  .rw { border-top: 1px solid var(--line); background: var(--sunken); padding: 12px 14px; font-size: 13.5px; min-height: 108px; display: grid; gap: 10px; align-content: center; }
+  .rw-top, .rw-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .rw-top .ico { width: 15px; height: 15px; color: var(--past); }
+  .rw-key { margin-left: auto; font-size: 12.5px; color: var(--muted); }
+  .rw-key ins { text-decoration: none; background: color-mix(in srgb, var(--past) 26%, transparent); color: var(--fg); border-radius: 3px; padding: 1px 5px; }
+  .rw input { flex: 1 1 120px; min-width: 0; height: 36px; accent-color: var(--past); margin: 0; }
 
   .duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 56px; margin-bottom: 72px; }
-  .duo .win { padding: 16px; margin-top: 20px; display: grid; gap: 10px; font-size: 15px; }
-  .say { background: var(--sunken); border-radius: 10px; padding: 10px 14px; }
-  .say.me { justify-self: end; background: var(--accent-soft); }
-  .cite { color: var(--ink); font-weight: 600; }
-  .meta { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--muted); }
-  .meta .ico { width: 16px; height: 16px; color: var(--ok); }
-  .file { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
-  .file span { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .file .ico { width: 16px; height: 16px; color: var(--muted); }
-  .file small { color: var(--muted); font-size: 13px; text-align: right; }
+  .duo .win { margin-top: 20px; font-size: 14.5px; }
+  .chat { padding: 16px; display: grid; gap: 12px; }
+  .chat .q { background: var(--sunken); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; }
+  .chat ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+  .chat li { display: flex; align-items: center; gap: 7px; }
+  .chat li .ico { width: 14px; height: 14px; }
+  .cite { color: var(--ink); }
+  .field { margin: 0 16px 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--muted); }
+  .split { padding: 16px; display: grid; gap: 14px; }
+  .split > b { font-size: 17px; }
+  .grp { border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 7px; }
+  .grp-h { display: flex; align-items: center; gap: 7px; font-weight: 600; }
+  .grp-h .ico { width: 15px; height: 15px; }
+  .grp-h span span { color: var(--muted); font-weight: 400; }
+  .topic { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 8px; }
+  .topic small { color: var(--muted); font-size: 13px; line-height: 1.7; }
 
   .all { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px; border-top: 1px solid var(--line); padding-top: 40px; }
   .all h3 { font-size: 18.5px; font-weight: 600; margin: 0 0 12px; }
@@ -190,20 +173,18 @@
   .adv li { display: flex; gap: 10px; align-items: center; font-size: 16px; }
   .adv li .ico { width: 18px; height: 18px; color: var(--ok); }
   .graph { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; font-family: var(--f-mono); font-size: 13px; overflow-x: auto; }
-  .graph svg { display: block; width: 100%; min-width: 360px; height: auto; }
-  .g-text { fill: var(--fg); font-family: var(--f-mono); font-size: 12.5px; }
-  .g-muted { fill: var(--muted); font-family: var(--f-mono); font-size: 11.5px; }
+  .graph svg { display: block; width: 100%; height: auto; }
+  .g-text { fill: var(--fg); font: 14px var(--f-body); }
   .g-main { stroke: var(--ink); }
   .g-branch { stroke: var(--ok); }
   .g-tag { fill: var(--accent-soft); }
-  .g-tag-t { fill: var(--ink); font-family: var(--f-mono); font-size: 11px; font-weight: 500; }
+  .g-tag-t { fill: var(--ink); font: 500 11.5px var(--f-mono); }
 
   .mcp-card { display: grid; gap: 12px; }
   .mcp-row { display: grid; gap: 4px; }
-  .mcp-who { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .mcp-who { font: 13px var(--f-body); color: var(--muted); }
   .mcp-msg { font-family: var(--f-body, inherit); font-size: 14.5px; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
-  .mcp-tool { color: var(--ink); }
-  .mcp-ver { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
+  .mcp-ver { display: flex; align-items: center; gap: 8px; font: 13.5px/1.45 var(--f-body); color: var(--muted); }
   .mcp-ver .ico { width: 16px; height: 16px; min-width: 0; flex: none; display: inline-block; color: var(--ok); }
   .mcp-card { min-width: 0; overflow-wrap: anywhere; }
   .dl { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 40px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 44px; }
@@ -228,7 +209,13 @@
     .nav-links a:not(.btn) { display: none; }
     .dl { padding: 28px 22px; }
     section.band { padding-block: 64px; }
-    .stage { padding: 14px; }
+  }
+  @media (max-width: 600px) {
+    .app { grid-template-columns: minmax(0, 1fr); }
+    .side { border-right: 0; border-bottom: 1px solid var(--line); }
+    .note { min-height: 330px; }
+    .travel .say-it { flex-basis: 100%; }
+    .rw input { flex-basis: 50%; }
   }
   @media (min-width: 601px) and (max-width: 900px) {
     .all { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -246,11 +233,12 @@
   <symbol id="i-github" viewBox="0 0 24 24"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
   <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
-  <symbol id="i-folder" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></symbol>
   <symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></symbol>
   <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></symbol>
-  <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/></symbol>
-  <symbol id="i-forward" viewBox="0 0 24 24"><path d="m6 17 5-5-5-5"/><path d="m13 17 5-5-5-5"/></symbol>
+  <symbol id="i-bot" viewBox="0 0 24 24"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
 </svg>
 
 <header class="wrap nav">
@@ -283,25 +271,15 @@
     </div>
 
     <div class="stage">
-      <div class="win" aria-label="Demostración de la línea de tiempo de una nota">
-        <div class="win-bar">
-          <div class="tab"><svg class="ico" style="width:16px;height:16px"><use href="#i-file"/></svg><span>Viaje a Cabo Polonio.md</span></div>
-          <span id="chip" class="chip present"><svg class="ico"><use href="#i-check"/></svg>Guardado</span>
-        </div>
-        <div id="note" class="note" aria-live="polite"></div>
-        <div id="diffkey" class="diff-key" hidden><span class="k-add"><b>Agregado</b> desde la versión anterior</span><span class="k-del"><b>Quitado</b></span></div>
-        <div class="timeline">
-          <div class="tl-head">
-            <span id="tl-name" class="tl-name">Versión final</span>
-            <span id="tl-when" class="tl-when">Hoy, 10:42</span>
-          </div>
-          <label for="scrub" class="eyebrow" style="font-size:11px">Línea de tiempo · arrastrá para volver</label>
-          <input id="scrub" type="range" min="0" max="3" step="1" value="3">
-          <div class="ticks" aria-hidden="true"><span>Hace 6 días</span><span>Hace 4 días</span><span>Ayer</span><span>Hoy</span></div>
-          <div id="tl-actions" class="tl-actions"></div>
+      <div class="win" role="group" aria-label="Demostración de la línea de tiempo de Geode">
+        <div class="win-bar"><div class="tab"><svg class="ico" aria-hidden="true"><use href="#i-file"/></svg><span>Viaje a Cabo Polonio</span></div></div>
+        <div id="travel" class="travel"></div>
+        <div class="app">
+          <div class="side"><div class="side-h">Línea de tiempo</div><div id="versions"></div></div>
+          <div id="note" class="note"></div>
         </div>
       </div>
-      <p class="stage-cap">Probalo: mové la línea de tiempo. Nada de lo que veas en el pasado se borra del presente.</p>
+      <p class="stage-cap">Probalo: tocá una versión de la lista.</p>
     </div>
   </div>
 
@@ -338,12 +316,12 @@
       <div class="show">
         <div>
           <h3>Volvé atrás un solo párrafo.</h3>
-          <p>¿El resto de la nota está bien y solo querés recuperar cómo empezaba? Tocá el reloj al lado de esa parte y elegí la versión.</p>
+          <p>¿El resto de la nota está bien y solo querés recuperar cómo empezaba? Tocá el reloj que aparece al lado y movete entre sus versiones.</p>
           <p>Lo demás no se mueve, y lo que había hoy también queda guardado.</p>
         </div>
         <div class="win">
-          <div class="win-bar"><div class="tab"><svg class="ico" aria-hidden="true"><use href="#i-file"/></svg><span>Propuesta para Marta.md</span></div></div>
-          <div class="parts" id="parts"></div>
+          <div class="win-bar"><div class="tab"><svg class="ico" aria-hidden="true"><use href="#i-file"/></svg><span>Propuesta para Marta</span></div></div>
+          <div class="doc" id="doc"></div><div class="rw" id="rw"></div>
         </div>
       </div>
 
@@ -351,19 +329,33 @@
         <div>
           <h3>Preguntales a tus notas.</h3>
           <p>El agente busca, responde y te dice de qué nota lo sacó. También crea y ordena notas si se lo pedís. Usa tu cuenta de Claude, ChatGPT o Gemini, o una clave de OpenRouter.</p>
-          <div class="win" role="img" aria-label="Ejemplo: se pregunta un precio y el agente responde citando la nota">
-            <div class="say me">¿A cuánto quedó lo de Marta?</div>
-            <div class="say">Quedó en $ 48.000, en dos pagos. <span class="cite">Propuesta para Marta</span></div>
-            <div class="meta"><svg class="ico" aria-hidden="true"><use href="#i-history"/></svg>Si cambia una nota, lo deshacés con un clic</div>
+          <div class="win" role="img" aria-label="El agente recibe la pregunta ¿A cuánto quedó lo de Marta?, busca en las notas y responde citando la nota Propuesta para Marta">
+            <div class="win-bar"><div class="tab"><svg class="ico" aria-hidden="true"><use href="#i-bot"/></svg><span>Agente</span></div></div>
+            <div class="chat">
+              <div class="q">¿A cuánto quedó lo de Marta?</div>
+              <ul><li><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg>Buscó «Marta»</li><li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Leyó «Propuesta para Marta»</li></ul>
+              <div>Quedó en $ 48.000, en dos pagos. Está en <span class="cite">Propuesta para Marta</span>.</div>
+            </div>
+            <div class="field">Preguntá o pedí un cambio…</div>
           </div>
         </div>
         <div>
           <h3>Tus llamadas, transcriptas y en su lugar.</h3>
           <p>Una barra al borde de la pantalla transcribe la llamada en vivo. El texto llega a la Bandeja y, si querés, la IA lo separa en una nota por proyecto. En Windows, con tu clave de OpenRouter.</p>
-          <div class="win" role="img" aria-label="Ejemplo: una transcripción separada en dos notas de proyecto">
-            <div class="file"><span><svg class="ico" aria-hidden="true"><use href="#i-mic"/></svg>Llamada del martes</span><small>Bandeja</small></div>
-            <div class="file"><span><svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg>Proyectos / Marta</span><small>nota nueva</small></div>
-            <div class="file"><span><svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg>Proyectos / Mudanza</span><small>nota nueva</small></div>
+          <div class="win" role="img" aria-label="La Bandeja propone crear dos notas a partir de una llamada, una para el proyecto Marta y otra para Mudanza">
+            <div class="win-bar"><div class="tab"><svg class="ico" aria-hidden="true"><use href="#i-file"/></svg><span>Llamada del martes</span></div></div>
+            <div class="split">
+              <b>2 notas para crear</b>
+              <div class="grp">
+                <div class="grp-h"><svg class="ico" aria-hidden="true"><use href="#i-file"/></svg><span><span>Marta /</span> Precio y plazos</span></div>
+                <div class="topic"><small>Se dijo</small><span>Acepta los dos pagos</span></div>
+                <div class="topic"><small>Para hacer</small><span>Mandar la propuesta final</span></div>
+              </div>
+              <div class="grp">
+                <div class="grp-h"><svg class="ico" aria-hidden="true"><use href="#i-file"/></svg><span><span>Mudanza /</span> Fecha del flete</span></div>
+                <div class="topic"><small>Se hizo</small><span>Reserva del flete para el 14</span></div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -420,9 +412,9 @@
         </div>
         <div class="mcp-row">
           <span class="mcp-who">Asistente</span>
-          <div class="mcp-msg"><span class="mcp-tool">append_note</span> memoria/viajes.md<br>Listo, lo guardé en tu memoria de Geode.</div>
+          <div class="mcp-msg">Listo, lo guardé en tu memoria de Geode.</div>
         </div>
-        <div class="mcp-ver"><svg class="ico"><use href="#i-history"/></svg>Nueva versión · «IA: Fecha y transporte del viaje» · Claude (IA)</div>
+        <div class="mcp-ver"><svg class="ico"><use href="#i-history"/></svg><span><b style="color:var(--fg);font-weight:600">IA: Fecha y transporte del viaje</b><br>Versión nueva en tu línea de tiempo, por Claude (IA)</span></div>
       </div>
     </div>
   </section>
@@ -439,22 +431,17 @@
         </ul>
       </div>
       <div class="graph" aria-label="Ejemplo del grafo de versiones">
-        <svg viewBox="0 0 420 210" role="img" aria-label="Grafo con la rama main y una rama de prueba fusionada">
-          <path class="g-main" d="M24 24 V186" stroke-width="2.5" fill="none"/>
-          <path class="g-branch" d="M24 66 C24 86, 58 82, 58 102 V124 C58 144, 24 140, 24 160" stroke-width="2.5" fill="none"/>
-          <circle cx="24" cy="24" r="6" fill="var(--ink)"/>
-          <circle cx="24" cy="66" r="6" fill="var(--ink)"/>
-          <circle cx="58" cy="102" r="6" fill="var(--ok)"/>
-          <circle cx="58" cy="124" r="6" fill="var(--ok)"/>
-          <circle cx="24" cy="160" r="7" fill="var(--surface)" stroke="var(--ink)" stroke-width="2.5"/>
-          <circle cx="24" cy="186" r="6" fill="var(--ink)"/>
-          <text class="g-text" x="90" y="28">Versión final</text><text class="g-muted" x="230" y="28">a3f9c21</text>
-          <rect class="g-tag" x="300" y="14" width="44" height="20" rx="5"/><text class="g-tag-t" x="310" y="28">v1.0</text>
-          <text class="g-text" x="90" y="70">Con presupuesto</text><text class="g-muted" x="230" y="70">7be04d8</text>
-          <text class="g-text" x="90" y="106">Probar ruta por Valizas</text><text class="g-muted" x="290" y="106">idea-valizas</text>
-          <text class="g-text" x="90" y="128">Agregar horarios</text><text class="g-muted" x="290" y="128">idea-valizas</text>
-          <text class="g-text" x="90" y="164">Fusionar idea-valizas</text><text class="g-muted" x="290" y="164">merge</text>
-          <text class="g-text" x="90" y="190">Primer borrador</text><text class="g-muted" x="230" y="190">1c02e7f</text>
+        <svg viewBox="0 0 360 238" role="img" aria-label="Grafo de versiones: la rama idea-valizas sale de «Con presupuesto» y se fusiona antes de la versión final">
+          <path class="g-main" d="M20 24 V214" stroke-width="2.5" fill="none"/>
+          <path class="g-branch" d="M20 176 C20 156, 48 160, 48 138 V100 C48 78, 20 82, 20 62" stroke-width="2.5" fill="none"/>
+          <circle cx="20" cy="24" r="6" fill="var(--accent)"/><text class="g-text" x="76" y="29">Versión final</text>
+          <rect class="g-tag" x="306" y="14" width="44" height="21" rx="6"/><text class="g-tag-t" x="314" y="29">v1.0</text>
+          <circle cx="20" cy="62" r="6" fill="var(--accent)"/><text class="g-text" x="76" y="67">Fusionar idea-valizas</text>
+          <circle cx="48" cy="100" r="6" fill="var(--ok)"/><text class="g-text" x="76" y="105">Agregar horarios</text>
+          <rect class="g-tag" x="250" y="90" width="100" height="21" rx="6"/><text class="g-tag-t" x="258" y="105">idea-valizas</text>
+          <circle cx="48" cy="138" r="6" fill="var(--ok)"/><text class="g-text" x="76" y="143">Probar ruta por Valizas</text>
+          <circle cx="20" cy="176" r="6" fill="var(--accent)"/><text class="g-text" x="76" y="181">Con presupuesto</text>
+          <circle cx="20" cy="214" r="6" fill="var(--accent)"/><text class="g-text" x="76" y="219">Primer borrador</text>
         </svg>
       </div>
     </div>
@@ -523,117 +510,130 @@
     return out;
   }
 
-  function lineEl(s, cls) {
-    var tag = 'p', text = s;
-    if (s.indexOf('## ') === 0) { tag = 'h4'; text = s.slice(3); }
-    else if (s.indexOf('# ') === 0) { tag = 'h3'; text = s.slice(2); }
-    else { text = '· ' + s; }
-    var el = document.createElement(tag);
-    var span = document.createElement('span');
-    span.textContent = text;
-    if (cls) span.className = cls;
-    el.appendChild(span);
-    return el;
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text) e.textContent = text;
+    return e;
   }
+  function button(cls, icon, text, onclick) {
+    var b = el('button', cls), i = icon ? '<svg class="ico" aria-hidden="true"><use href="#i-' + icon + '"/></svg>' : '';
+    b.type = 'button'; b.innerHTML = i; b.appendChild(document.createTextNode(text)); b.onclick = onclick;
+    return b;
+  }
+  function $(id) { return document.getElementById(id); }
 
-  var note = document.getElementById('note');
-  var chip = document.getElementById('chip');
-  var key = document.getElementById('diffkey');
-  var actions = document.getElementById('tl-actions');
-  var scrub = document.getElementById('scrub');
-
-  function render(idx, msg) {
-    var v = VERSIONS[idx];
-    var prev = idx > 0 ? VERSIONS[idx - 1].lines : v.lines;
-    note.innerHTML = '';
-    diff(prev, v.lines).forEach(function (d) {
-      note.appendChild(lineEl(d.s, d.t === 'eq' ? '' : d.t));
+  // ── Línea de tiempo: `at` es la versión a la vista; `shown`, lo que hay hoy en la nota. ──
+  var at = PRESENT, shown = PRESENT;
+  function travel(msg) {
+    var past = at !== PRESENT, v = VERSIONS[at], note = $('note'), bar = $('travel'), list = $('versions'), ul = null;
+    note.innerHTML = ''; bar.innerHTML = ''; list.innerHTML = '';
+    VERSIONS[past ? at : shown].lines.forEach(function (s) {
+      if (s[0] === '#') { ul = null; note.appendChild(s[1] === '#' ? el('h4', '', s.slice(3)) : el('h3', '', s.slice(2))); return; }
+      if (!ul) note.appendChild(ul = el('ul'));
+      ul.appendChild(el('li', '', s));
     });
-    document.getElementById('tl-name').textContent = v.name;
-    document.getElementById('tl-when').textContent = v.when;
-    key.hidden = idx === 0;
-    var past = idx !== PRESENT;
-    note.classList.toggle('past', false);
-    chip.className = 'chip ' + (past ? 'past' : 'present');
-    chip.innerHTML = past
-      ? '<svg class="ico"><use href="#i-history"/></svg>Estás viendo el pasado'
-      : '<svg class="ico"><use href="#i-check"/></svg>Guardado';
-    actions.innerHTML = '';
-    if (msg) {
-      actions.innerHTML = '<span class="tl-msg"><svg class="ico"><use href="#i-check"/></svg>' + msg + '</span>';
-    } else if (past) {
-      var back = document.createElement('button');
-      back.className = 'btn primary sm'; back.type = 'button';
-      back.innerHTML = '<svg class="ico" style="width:16px;height:16px"><use href="#i-undo"/></svg>Volver aquí';
-      back.onclick = function () {
-        // Simula la restauración no destructiva: el contenido viejo pasa a ser el presente.
-        note.querySelectorAll('.del').forEach(function (n) { n.parentNode.remove(); });
-        note.querySelectorAll('.add').forEach(function (n) { n.className = ''; });
-        key.hidden = true;
-        chip.className = 'chip present';
-        chip.innerHTML = '<svg class="ico"><use href="#i-check"/></svg>Guardado';
-        actions.innerHTML = '<span class="tl-msg"><svg class="ico"><use href="#i-check"/></svg>Trajiste “' + v.name + '” al presente. La versión de hoy sigue en la línea de tiempo.</span>';
-      };
-      var fwd = document.createElement('button');
-      fwd.className = 'btn ghost sm'; fwd.type = 'button';
-      fwd.innerHTML = '<svg class="ico" style="width:16px;height:16px"><use href="#i-forward"/></svg>Ir al presente';
-      fwd.onclick = function () { scrub.value = PRESENT; render(PRESENT); };
-      actions.appendChild(back); actions.appendChild(fwd);
+    bar.className = 'travel' + (past ? ' past' : '');
+    var info = el('span', 'say-it', past ? '' : msg || 'Estás en el presente.');
+    info.setAttribute('role', 'status');
+    if (past) { info.appendChild(el('b', '', 'Estás viendo el pasado')); info.appendChild(document.createTextNode(' — ' + v.name)); }
+    bar.appendChild(info);
+    if (past) {
+      bar.appendChild(button('mini', '', 'Volver al presente', function () { at = PRESENT; travel(); }));
+      bar.appendChild(button('mini go', 'undo', 'Volver aquí', function () {
+        shown = at; at = PRESENT;
+        travel('Trajiste «' + v.name + '». Lo que había hoy sigue en la lista.');
+      }));
     }
+    for (var i = PRESENT; i >= 0; i--) (function (i) {
+      var b = el('button', 'ver'), top = el('span', '', VERSIONS[i].name);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', past && i === at);
+      if (past && i === at) top.appendChild(el('i', 'on', 'viendo'));
+      else if (i === PRESENT) top.appendChild(el('i', '', 'presente'));
+      b.appendChild(top); b.appendChild(el('small', '', VERSIONS[i].when));
+      b.onclick = function () { at = i; travel(); list.children[PRESENT - i].focus({ preventScroll: true }); };
+      list.appendChild(b);
+    })(i);
   }
+  travel();
 
-  // Volver atrás una sola parte: [actual, ...anteriores]. Al elegir una, la actual pasa a la lista.
-  var PARTS = [
-    { tag: 'h4', v: [['Hoy', 'Propuesta para Marta']] },
-    { tag: 'p', v: [['Hoy', 'Adjunto la propuesta solicitada para su consideración.'], ['Ayer, 18:20', 'Marta, te paso lo que charlamos: dos ambientes, listos en marzo.'], ['Lunes, 9:05', 'Hola Marta, acá va la propuesta.']] },
-    { tag: 'p', v: [['Hoy', 'Total: $ 48.000, en dos pagos.'], ['Lunes, 9:05', 'Total: $ 52.000, al contado.']] },
-    { tag: 'p', v: [['Hoy', 'La visita es el jueves a las 10.']] }
+  // ── Volver atrás un párrafo: v = versiones de la más vieja a la actual. ──
+  var DOC = [
+    { head: true, v: [['', '# Propuesta para Marta']] },
+    { v: [['lunes a las 9:05', 'Hola Marta, acá va la propuesta.'], ['martes a las 18:20', 'Hola Marta, acá va la propuesta que charlamos el lunes.'], ['Ahora', 'Hola Marta, adjunto la propuesta para su consideración.']] },
+    { v: [['lunes a las 9:05', 'Total: $ 52.000, al contado.'], ['Ahora', 'Total: $ 48.000, en dos pagos.']] },
+    { v: [['', 'La visita es el jueves a las 10.']] }
   ];
-  var openPart = -1;
-  function renderParts(msg, focus) {
-    var box = document.getElementById('parts');
+  var hot = 1, open = false, pos = 0, undo = null;
+  function drawText() {
+    var box = $('doc');
     box.innerHTML = '';
-    PARTS.forEach(function (part, i) {
-      var row = document.createElement('div'), open = i === openPart;
-      row.className = 'part' + (open ? ' open' : '');
-      if (part.v.length > 1) {
-        var b = document.createElement('button');
-        b.type = 'button'; b.className = 'clock';
-        b.setAttribute('aria-label', 'Versiones anteriores de: ' + part.v[0][1]);
-        b.setAttribute('aria-expanded', open);
-        b.innerHTML = '<svg class="ico"><use href="#i-history"/></svg>';
-        b.onclick = function () { openPart = open ? -1 : i; renderParts('', i); };
-        row.appendChild(b);
-      } else { row.appendChild(document.createElement('span')); }
-      var text = document.createElement(part.tag);
-      text.textContent = part.v[0][1];
-      row.appendChild(text);
-      if (open) {
-        var olds = document.createElement('div');
-        olds.className = 'olds';
-        part.v.slice(1).forEach(function (old, k) {
-          var o = document.createElement('button'), when = document.createElement('small');
-          o.type = 'button'; o.className = 'old';
-          when.textContent = old[0]; o.appendChild(when); o.appendChild(document.createTextNode(old[1]));
-          o.onclick = function () {
-            part.v.unshift(part.v.splice(k + 1, 1)[0]);
-            openPart = -1;
-            renderParts('Listo. Lo que había antes sigue en el reloj.', i);
-          };
-          olds.appendChild(o);
+    DOC.forEach(function (p, i) {
+      var now = p.v[p.v.length - 1][1], row = el('div', 'part' + (p.head ? ' head' : ''));
+      if (open && i !== hot) row.classList.add('rest');
+      if (i === hot) row.classList.add('hot');
+      if (open && i === hot) {
+        diff(now.match(/\S+\s*/g), p.v[pos][1].match(/\S+\s*/g)).forEach(function (d) {
+          row.appendChild(el({ eq: 'span', add: 'ins', del: 'del' }[d.t], '', d.s));
         });
-        row.appendChild(olds);
+      } else {
+        row.appendChild(document.createTextNode(now));
+        if (!open && p.v.length > 1) {
+          var c = el('button', 'clock');
+          c.type = 'button'; c.setAttribute('aria-label', 'Volver atrás: ' + now);
+          c.innerHTML = '<span><svg class="ico" aria-hidden="true"><use href="#i-history"/></svg></span>';
+          c.onclick = function (e) { e.stopPropagation(); hot = i; open = true; pos = p.v.length - 2; undo = null; drawText(); drawBar(); $('rw').querySelector('input').focus({ preventScroll: true }); };
+          var light = function () {
+            hot = i;
+            [].forEach.call(box.children, function (r, k) { r.classList.toggle('hot', k === i); });
+          };
+          c.onfocus = light; row.onmouseenter = light; row.onclick = light;
+          row.appendChild(c);
+        }
       }
       box.appendChild(row);
-      if (i === focus) row.querySelector('.clock').focus({ preventScroll: true });
     });
-    var m = document.createElement('p');
-    m.className = 'parts-msg'; m.setAttribute('role', 'status');
-    m.textContent = msg || '';
-    box.appendChild(m);
   }
-  openPart = 1;
-  renderParts();
+  function close(state) { open = false; undo = state || null; drawText(); drawBar(); $('doc').children[hot].querySelector('.clock').focus({ preventScroll: true }); }
+  function drawBar() {
+    var bar = $('rw'), top = el('div', 'rw-top'), row = el('div', 'rw-row');
+    bar.innerHTML = '';
+    if (!open) {
+      var line = el('span', '', undo ? 'Listo: solo cambió ese párrafo.' : 'Tocá el reloj al lado del párrafo.');
+      line.setAttribute('role', 'status');
+      row.appendChild(line);
+      if (undo) row.appendChild(button('mini', '', 'Deshacer', function () { DOC[hot].v = undo; close(); }));
+      bar.appendChild(row);
+      return;
+    }
+    var v = DOC[hot].v, last = v.length - 1;
+    top.innerHTML = '<svg class="ico" aria-hidden="true"><use href="#i-history"/></svg><b>Este fragmento</b>';
+    top.appendChild(el('span', '', v[pos][0]));
+    var key = el('span', 'rw-key'); key.innerHTML = '<ins>vuelve</ins> <del>se va</del>'; top.appendChild(key);
+    var move = function (n) { return function () { pos = n; drawText(); drawBar(); $('rw').querySelector('input').focus({ preventScroll: true }); }; };
+    var prev = button('mini', 'left', '', move(pos - 1)), next = button('mini', 'right', '', move(pos + 1)), range = el('input');
+    prev.setAttribute('aria-label', 'Versión anterior'); prev.disabled = pos === 0;
+    next.setAttribute('aria-label', 'Versión siguiente'); next.disabled = pos === last;
+    range.type = 'range'; range.min = 0; range.max = last; range.value = pos;
+    range.setAttribute('aria-label', 'Versiones'); range.setAttribute('aria-valuetext', v[pos][0]);
+    range.oninput = function () {
+      // Sin rehacer la barra: se perdería el arrastre.
+      pos = +range.value; drawText();
+      top.children[2].textContent = v[pos][0]; range.setAttribute('aria-valuetext', v[pos][0]);
+      prev.disabled = pos === 0; next.disabled = go.disabled = pos === last;
+      prev.onclick = move(pos - 1); next.onclick = move(pos + 1);
+    };
+    var go = button('mini go', 'undo', 'Volver aquí', function () {
+      var before = v.slice(), text = v[pos][1];
+      DOC[hot].v = v.slice(0, last).concat([['hoy', v[last][1]], ['Ahora', text]]);
+      close(before);
+    });
+    go.disabled = pos === last;
+    [prev, range, next, button('mini', '', 'Cancelar', function () { close(); }), go].forEach(function (x) { row.appendChild(x); });
+    bar.appendChild(top); bar.appendChild(row);
+  }
+  drawText(); drawBar();
 
   // Enlaces directos al instalador de la última versión; si GitHub no responde, quedan los de la página de versiones.
   var OS = { win: [/\.exe$/i, 'Windows'], mac: [/\.dmg$/i, 'macOS'], linux: [/\.AppImage$/i, 'Linux'] };
@@ -656,8 +656,6 @@
       });
     }).catch(function () {});
 
-  scrub.addEventListener('input', function () { render(+scrub.value); });
-  render(PRESENT);
 </script>
 </body>
 </html>
