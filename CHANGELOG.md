@@ -4,6 +4,12 @@ Todos los cambios relevantes de Geode se documentan en este archivo.
 
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+### Cambiado
+- El botón del **agente** pasa arriba a la derecha, junto al de dividir el panel: abre su panel de ese lado. La barra de iconos de la izquierda queda solo para lo que cambia a la izquierda.
+- Los botones de la barra de pestañas quedan siempre a la vista, aunque haya más pestañas de las que entran.
+
 ## [2.0.0] - 2026-12-30
 
 Geode pasa de Electron a **Tauri y Rust**. Es la misma app y los mismos cuadernos, y suma la transcripción de llamadas. La versión Electron queda discontinuada, en la rama `electron`.
