@@ -378,8 +378,6 @@ mod tests {
 
     #[test]
     fn a_quick_note_lands_in_the_inbox_and_is_versioned_on_exit() {
-        let data = tempfile::tempdir().unwrap();
-        settings::init(data.path().into());
         assert!(quick_note("algo").is_err()); // sin cuaderno abierto
         let dir = tempfile::tempdir().unwrap();
         open(dir.path()).unwrap();

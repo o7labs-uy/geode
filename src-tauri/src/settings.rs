@@ -16,6 +16,9 @@ pub fn init(dir: PathBuf) {
 }
 /// Carpeta de datos de la app.
 pub fn dir() -> &'static Path {
+    // Las pruebas corren en cualquier orden: la primera que la pide crea una temporal para todas.
+    #[cfg(test)]
+    DIR.get_or_init(|| tempfile::tempdir().unwrap().keep());
     DIR.get().expect("settings::init")
 }
 
