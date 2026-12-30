@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Dictado</title>
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; font: 13px "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, sans-serif; overflow: hidden; user-select: none; cursor: default; }
+  #pill { position: absolute; inset: 6px; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-radius: 999px; background: rgb(28 28 34 / .96); color: #e6e6ea; border: 1px solid #3a3a44; box-shadow: 0 4px 6px rgb(0 0 0 / .35); }
+  i { width: 10px; height: 10px; border-radius: 50%; background: #b794f6; flex: none; }
+  .listening i { animation: pulse 1s ease-in-out infinite; }
+  .transcribing i { background: #9a9aa6; animation: pulse .6s ease-in-out infinite; }
+  .error i { background: #ff8172; }
+  #text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #sub { color: #9a9aa6; font-size: 11px; margin-left: auto; white-space: nowrap; }
+  @keyframes pulse { 50% { opacity: .35; transform: scale(.8); } }
+</style>
+</head>
+<body>
+<div id="pill"><i></i><span id="text"></span><span id="sub"></span></div>
+<script src="dictado.js"></script>
+</body>
+</html>

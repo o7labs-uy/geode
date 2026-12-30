@@ -12,6 +12,9 @@ export interface AgentPanelProps {
   focusNonce: number
   /** La IA está activada y configurada. */
   ready: boolean
+  /** Hay motor elegido, pero la IA está apagada. */
+  off: boolean
+  onTurnOn: () => void
   /** Durante el viaje en el tiempo no se usa: el agente trabaja en el presente. */
   disabled: boolean
   /** Nota abierta ("esta nota"). */
@@ -176,8 +179,10 @@ export function AgentPanel(props: AgentPanelProps): JSX.Element {
 
       {!ready ? (
         <div className="agent-empty">
-          <p>{t('Para usar el agente, activá la IA y elegí un motor.')}</p>
-          <button className="primary" onClick={props.onOpenSettings}>{t('Configurar la IA')}</button>
+          <p>{props.off ? t('La IA está apagada.') : t('Para usar el agente, elegí un motor de IA.')}</p>
+          <button className="primary" onClick={props.off ? props.onTurnOn : props.onOpenSettings}>
+            {props.off ? t('Activar la IA') : t('Configurar la IA')}
+          </button>
         </div>
       ) : (
         <>

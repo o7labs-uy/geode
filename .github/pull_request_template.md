@@ -16,7 +16,7 @@
 
 ## Checklist
 
-- [ ] `npm run typecheck` y `npm test` pasan
+- [ ] `npm run typecheck`, `npm test` y `npm run test:rust` pasan
 - [ ] Agregué o actualicé tests si toqué lógica
 - [ ] Ninguna operación nueva puede hacer perder contenido (o deja una instantánea para deshacerla)
 - [ ] Textos y comentarios en español; íconos de Lucide, sin emojis

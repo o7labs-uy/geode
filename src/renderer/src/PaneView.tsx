@@ -21,6 +21,8 @@ export interface PaneViewProps {
   onNoteOpen: (paneId: string, path: string, content: string) => void
   onNoteChange: (paneId: string, path: string, content: string) => void
   onSaved: (paneId: string) => void
+  onBeforeRewind: () => Promise<void>
+  historyKey: string | null
   onRequestAi: (paneId: string) => void
   registerHandle: (paneId: string, handle: PaneHandle | null) => void
   /** Ajuste de tamaños de un split (por su id). */
@@ -59,6 +61,8 @@ export function PaneView(props: PaneViewProps): JSX.Element {
         onNoteOpen={props.onNoteOpen}
         onNoteChange={props.onNoteChange}
         onSaved={props.onSaved}
+        onBeforeRewind={props.onBeforeRewind}
+        historyKey={props.historyKey}
         onRequestAi={props.onRequestAi}
         registerHandle={props.registerHandle}
         previewOid={props.previewOid ?? null}

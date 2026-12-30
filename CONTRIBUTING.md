@@ -2,12 +2,12 @@
 
 ¡Gracias por querer sumarte! Geode crece con cada reporte, idea y PR. Esta guía te cuenta cómo hacerlo de la forma más simple posible.
 
-> **¿Primera vez contribuyendo a un proyecto abierto?** No hay problema. Buscá un issue con la etiqueta [`good first issue`](https://github.com/chewax/geode/labels/good%20first%20issue) y dejá un comentario: te ayudamos en el camino.
+> **¿Primera vez contribuyendo a un proyecto abierto?** No hay problema. Buscá un issue con la etiqueta [`good first issue`](https://github.com/o7labs-uy/geode/labels/good%20first%20issue) y dejá un comentario: te ayudamos en el camino.
 
 ## Formas de ayudar
 
-- **Reportar errores:** abrí un [issue de error](https://github.com/chewax/geode/issues/new?template=bug_report.yml) con los pasos para reproducirlo.
-- **Proponer ideas:** abrí una [propuesta](https://github.com/chewax/geode/issues/new?template=feature_request.yml) o charlala primero en [Discussions](https://github.com/chewax/geode/discussions).
+- **Reportar errores:** abrí un [issue de error](https://github.com/o7labs-uy/geode/issues/new?template=bug_report.yml) con los pasos para reproducirlo.
+- **Proponer ideas:** abrí una [propuesta](https://github.com/o7labs-uy/geode/issues/new?template=feature_request.yml) o charlala primero en [Discussions](https://github.com/o7labs-uy/geode/discussions).
 - **Escribir código:** arreglos, funciones nuevas, tests, rendimiento.
 - **Documentación:** mejorar guías, corregir textos, agregar ejemplos.
 - **Plugins:** crear plugins con la [API pública](docs/PLUGINS.md) y compartirlos.
@@ -15,10 +15,10 @@
 
 ## Levantar el proyecto
 
-Requisitos: **Node.js 22+** y **npm**. No hace falta tener git instalado para que la app funcione (usa isomorphic-git), pero sí para clonar el repo.
+Requisitos: **Node.js 22+**, **npm**, **Rust** estable y las [dependencias de Tauri](https://v2.tauri.app/start/prerequisites/) de tu sistema. No hace falta tener git instalado para que la app funcione (trae libgit2), pero sí para clonar el repo.
 
 ```bash
-git clone https://github.com/chewax/geode.git
+git clone https://github.com/o7labs-uy/geode.git
 ```
 
 ```bash
@@ -43,13 +43,17 @@ npm run typecheck
 npm test
 ```
 
-> Si `npm run dev` dice que Electron no está instalado, corré `node node_modules/electron/install.js`.
+```bash
+npm run test:rust
+```
+
+> La versión Electron (rama `electron`) está discontinuada: los PR van contra `main`.
 
 ## Flujo de trabajo
 
 1. **Hacé un fork** y creá una rama desde `main` con un nombre descriptivo (`arreglo/enlaces-con-punto`, `funcion/busqueda-por-propiedades`).
 2. **Cambios chicos y enfocados:** un PR por tema es más fácil de revisar.
-3. **Agregá tests** cuando toques lógica (`tests/`, con Vitest). Los módulos puros de `src/shared/` son ideales para testear.
+3. **Agregá tests** cuando toques lógica: `tests/` con Vitest para la interfaz, `#[cfg(test)]` junto al código en Rust. Los módulos puros de `src/shared/` son ideales para testear.
 4. **Abrí el PR** contra `main` completando la plantilla. Si cambia la interfaz, sumá una captura.
 5. **Revisión:** puede que te pidamos ajustes; es parte normal del proceso.
 
@@ -66,9 +70,9 @@ Geode tiene una regla que está por encima de todo: **nada de lo que escribe la 
 - **TypeScript estricto.** Tipos explícitos en funciones exportadas; `import type` para imports de solo tipos.
 - **Comentarios y textos de la interfaz en español.** Términos técnicos (git, commit, blob) pueden quedar en inglés.
 - **Íconos de [Lucide](https://lucide.dev/)**, nunca emojis.
-- **Renderer aislado:** el renderer no accede a Node. Todo pasa por el contrato IPC de `src/shared/ipc.ts` (canales `geode:*`) y el preload (que tiene que seguir siendo CommonJS).
-- **Detección de cambios por contenido:** compará hashes de contenido contra HEAD; no uses `statusMatrix` (pierde ediciones del mismo tamaño en el mismo segundo).
-- **Escrituras atómicas** con `atomicWrite` para cualquier archivo de la bóveda.
+- **Ventana aislada:** la interfaz no toca disco ni sistema. Todo pasa por el contrato de `src/shared/ipc.ts` (canales `geode:*`), que atiende `src-tauri/src/ipc.rs` y valida lo que llega.
+- **Detección de cambios por contenido:** compará hashes de contenido contra HEAD, nunca fecha y tamaño (se pierden ediciones del mismo tamaño en el mismo segundo).
+- **Escrituras atómicas** con `fsx::atomic_write` para cualquier archivo de la bóveda.
 - **La IA nunca se invoca sola** (por ejemplo en guardados automáticos): su costo lo ve la persona.
 - Nombres: componentes en `PascalCase`, funciones y variables en `camelCase`, constantes en `UPPER_SNAKE_CASE`.
 
@@ -94,4 +98,4 @@ Queremos una comunidad amable y respetuosa. Al participar aceptás el [código d
 
 ## ¿Dudas?
 
-Preguntá en [Discussions](https://github.com/chewax/geode/discussions). No hay preguntas tontas.
+Preguntá en [Discussions](https://github.com/o7labs-uy/geode/discussions). No hay preguntas tontas.

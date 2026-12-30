@@ -1,13 +1,14 @@
 /**
- * Contrato IPC tipado entre el proceso main (Node) y el renderer (React).
+ * Contrato IPC tipado entre Rust (src-tauri/src/ipc.rs) y la ventana (React).
  *
- * Regla de arquitectura (ver ARCHITECTURE.md §2): el renderer NUNCA toca disco
- * ni red directamente. Todo pasa por estos canales hacia el main. Este archivo
+ * Regla de arquitectura (ver docs/ARCHITECTURE.md): la ventana NUNCA toca disco
+ * ni red directamente. Todo pasa por estos canales hacia Rust. Este archivo
  * es la única fuente de verdad de esa frontera y lo comparten ambos lados.
  */
 
 import type { SearchMatch } from './search'
 import type { ShortcutId, ShortcutMap } from './shortcuts'
+import type { NoteTask } from './tasks'
 
 export type { SearchMatch } from './search'
 
@@ -46,6 +47,11 @@ export const IPC = {
   vaultUpdateLinks: 'geode:vault-update-links',
   vaultSaveAttachment: 'geode:vault-save-attachment',
   vaultTags: 'geode:vault-tags',
+  vaultTasks: 'geode:vault-tasks',
+  spellLanguages: 'geode:spell-languages',
+  spellCheck: 'geode:spell-check',
+  spellSuggest: 'geode:spell-suggest',
+  spellAdd: 'geode:spell-add',
   vaultBookmarksGet: 'geode:vault-bookmarks-get',
   vaultBookmarksSet: 'geode:vault-bookmarks-set',
   vaultObsidianConfig: 'geode:vault-obsidian-config',
@@ -57,6 +63,7 @@ export const IPC = {
   inboxPropose: 'geode:inbox-propose',
   inboxSuggest: 'geode:inbox-suggest',
   inboxApply: 'geode:inbox-apply',
+  inboxOpenFolder: 'geode:inbox-open-folder',
   inboxChanged: 'geode:inbox-changed',
   mcpInfo: 'geode:mcp-info',
   gitCommit: 'geode:git-commit',
@@ -75,6 +82,7 @@ export const IPC = {
   gitDeleteBranch: 'geode:git-delete-branch',
   gitNoteHistory: 'geode:git-note-history',
   gitReadNoteAt: 'geode:git-read-note-at',
+  gitNoteVersions: 'geode:git-note-versions',
   gitTreeAt: 'geode:git-tree-at',
   gitRestoreTree: 'geode:git-restore-tree',
   gitChangedFiles: 'geode:git-changed-files',
@@ -113,6 +121,10 @@ export const IPC = {
   snapshotsGet: 'geode:snapshots-get',
   snapshotsSet: 'geode:snapshots-set',
   snapshotsSetAiTitles: 'geode:snapshots-set-ai-titles',
+  updateGet: 'geode:update-get',
+  updateCheck: 'geode:update-check',
+  updateInstall: 'geode:update-install',
+  updateChanged: 'geode:update-changed',
   advancedGet: 'geode:advanced-get',
   advancedSet: 'geode:advanced-set',
   pluginsList: 'geode:plugins-list',
@@ -137,10 +149,9 @@ export type IpcChannel = (typeof IPC)[keyof typeof IPC]
 
 export interface AppInfo {
   appVersion: string
-  electronVersion: string
-  chromeVersion: string
-  nodeVersion: string
-  /** process.platform, como string para no filtrar tipos de Node al renderer. */
+  tauriVersion: string
+  webviewVersion: string
+  /** Como process.platform de Node, como string para no filtrar tipos de Node al renderer. */
   platform: string
 }
 
@@ -290,6 +301,8 @@ export interface VaultApi {
   saveAttachment(name: string, data: Uint8Array, notePath?: string | null): Promise<string>
   /** Etiquetas (`#tag` y propiedad `tags`) con cuántas notas las usan. */
   tags(): Promise<{ tag: string; count: number }[]>
+  /** Tareas sin marcar (`- [ ]`) de todas las notas, en orden de nota y línea. */
+  tasks(): Promise<NoteTask[]>
   /** Configuración de Obsidian de la bóveda abierta (si lo es). */
   obsidianConfig(): Promise<ObsidianConfig>
   /** Notas marcadas como favoritas en esta bóveda (rutas relativas, en orden). */
@@ -365,6 +378,11 @@ export interface NoteVersion {
   author: string
 }
 
+/** Una versión de una nota junto con su texto. */
+export interface NoteVersionText extends NoteVersion {
+  text: string
+}
+
 /** Grafo de commits de todo el vault, para el árbol de versiones. */
 export interface GitGraph {
   /** Commits de todas las ramas, más nuevo primero. */
@@ -422,6 +440,8 @@ export interface GitApi {
   commitDiff(oid: string): Promise<FileDiff[]>
   /** Versiones de una nota: commits donde su contenido cambió (viejo → nuevo). */
   noteHistory(path: string): Promise<NoteVersion[]>
+  /** Igual, pero sólo de la línea actual y con el texto de cada versión (para volver atrás). */
+  noteVersions(path: string): Promise<NoteVersionText[]>
   /** Contenido de una nota tal como estaba en un commit dado. */
   /** Contenido de la nota en ese commit, o null si todavía no existía. */
   readNoteAt(oid: string, path: string): Promise<string | null>
@@ -698,6 +718,8 @@ export interface InboxApi {
   suggest(file: string): Promise<InboxSuggestion>
   /** Crea las notas y guarda el original, o mueve el archivo entero. Falla si cambió desde `version`. */
   apply(file: string, version: string, action: InboxProposal | InboxMove): Promise<InboxResult>
+  /** Abre la carpeta de la bandeja en el explorador del sistema; la crea si no existe. */
+  openFolder(): Promise<void>
   /** Llegó, cambió o salió un archivo, o cambiaron los ajustes. */
   onChange(cb: (state: InboxState) => void): () => void
 }
@@ -873,7 +895,7 @@ export interface McpInfo {
   /** Ejecutable a lanzar (el binario de Geode). */
   command: string
   args: string[]
-  /** Variables de entorno (ELECTRON_RUN_AS_NODE=1: el binario corre como Node). */
+  /** Variables de entorno; hoy ninguna. */
   env: Record<string, string>
 }
 
@@ -948,6 +970,34 @@ export interface PluginsApi {
   readSource(id: string): Promise<string>
 }
 
+/** Corrector ortográfico del sistema, en español e inglés a la vez. */
+export interface SpellApi {
+  /** Idiomas con los que corrige; vacío si no hay corrector para el idioma de la app. */
+  languages(): Promise<string[]>
+  /** De esas palabras, las que están mal escritas. */
+  check(words: string[]): Promise<string[]>
+  suggest(word: string): Promise<string[]>
+  /** Suma una palabra al diccionario personal de Geode. */
+  add(word: string): Promise<void>
+}
+
+/** Estado de las actualizaciones de la app. */
+export interface UpdateState {
+  /** `ready`: descargada, falta reiniciar. */
+  status: 'idle' | 'unsupported' | 'checking' | 'latest' | 'downloading' | 'ready' | 'error'
+  /** Versión nueva, si se conoce. */
+  version: string | null
+}
+
+export interface UpdatesApi {
+  get(): Promise<UpdateState>
+  /** Empieza a buscar; los cambios llegan por `onChange`. */
+  check(): Promise<UpdateState>
+  /** Guarda una versión, instala y vuelve a abrir. */
+  install(): Promise<void>
+  onChange(cb: (state: UpdateState) => void): () => void
+}
+
 // ── Superficie completa expuesta en window.geode ───────────────────────────
 
 export interface GeodeApi {
@@ -970,4 +1020,6 @@ export interface GeodeApi {
   plugins: PluginsApi
   dictation: DictationApi
   shortcuts: ShortcutsApi
+  spell: SpellApi
+  updates: UpdatesApi
 }

@@ -8,14 +8,15 @@
 Una app de notas local-first con historial automático: escribí, probá y volvé atrás sin miedo.<br/>
 **MCP ready:** tu bóveda también es la memoria de tus asistentes de IA.
 
-[![CI](https://github.com/chewax/geode/actions/workflows/ci.yml/badge.svg)](https://github.com/chewax/geode/actions/workflows/ci.yml)
+[![CI](https://github.com/o7labs-uy/geode/actions/workflows/ci.yml/badge.svg)](https://github.com/o7labs-uy/geode/actions/workflows/ci.yml)
 [![Licencia: MPL 2.0](https://img.shields.io/badge/licencia-MPL%202.0-7c3aed.svg)](LICENSE)
-[![Versión](https://img.shields.io/badge/versi%C3%B3n-1.0.1-a78bfa.svg)](CHANGELOG.md)
+[![Versión](https://img.shields.io/badge/versi%C3%B3n-2.0.0-a78bfa.svg)](CHANGELOG.md)
 ![Plataformas](https://img.shields.io/badge/plataformas-Windows%20%7C%20macOS%20%7C%20Linux-4a3a5c.svg)
 [![MCP ready](https://img.shields.io/badge/MCP-ready-7c3aed.svg)](docs/MCP.md)
 [![PRs bienvenidos](https://img.shields.io/badge/PRs-bienvenidos-38a169.svg)](CONTRIBUTING.md)
 
-![Electron](https://img.shields.io/badge/Electron-43-47848F?logo=electron&logoColor=white)
+![Tauri](https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white)
+![Rust](https://img.shields.io/badge/Rust-2024-000000?logo=rust&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white)
@@ -58,6 +59,7 @@ Geode es una app de escritorio para tomar notas en **Markdown**, en archivos com
 
 ### Historial sin miedo
 - **Línea de tiempo** de toda la bóveda: viajá al pasado en modo lectura y traé cualquier versión con «Volver aquí».
+- **Volver atrás una sola parte**: un título, un párrafo o una lista, sin tocar el resto de la nota.
 - **Guardado automático** y versiones con nombre (Ctrl+S). La IA, si la activás, describe qué cambió.
 - **Diferencias legibles**: qué se agregó y qué se quitó, en palabras.
 - **Instantáneas de seguridad** antes de cualquier operación que reescriba notas.
@@ -68,6 +70,8 @@ Geode es una app de escritorio para tomar notas en **Markdown**, en archivos com
 - **Vista previa en vivo** al lado mientras escribís.
 - **Paneles divididos** y pestañas, como en VS Code.
 - **Imágenes**: pegá o arrastrá y quedan guardadas en la bóveda.
+- **Corrector ortográfico** en español (con voseo) e inglés a la vez, en Windows.
+- **Buscar y reemplazar** en la nota.
 - **Dictado por voz** con un atajo global (Ctrl+Alt+Espacio), aunque Geode no esté al frente.
 
 </td>
@@ -76,6 +80,7 @@ Geode es una app de escritorio para tomar notas en **Markdown**, en archivos com
 ### Pensar en red
 - **Enlaces `[[wiki]]`** con autocompletado y **enlaces entrantes**.
 - Al **renombrar o mover** una nota, los enlaces se actualizan en toda la bóveda.
+- **Tareas** `- [ ]` que se marcan con un clic, con todas las pendientes del cuaderno en la barra lateral.
 - **#etiquetas** (anidadas, como `#trabajo/urgente`) y **propiedades** editables sin ver YAML.
 - **Búsqueda de texto completo** sin tildes ni mayúsculas (Ctrl+Shift+F).
 - **Notas diarias** (Ctrl+Shift+D) y **plantillas**.
@@ -87,6 +92,8 @@ Geode es una app de escritorio para tomar notas en **Markdown**, en archivos com
 - **Plugins** de la comunidad, **aislados** del resto de la app.
 - **Agente sobre tus notas**: preguntá en lenguaje natural ("¿a cuánto quedó el precio?") y responde citando las notas, o pedile cambios. Cada cambio es una versión que podés deshacer.
 - **Memoria para IA**: conectá Claude, Cursor u otro asistente por **MCP** y usá tu bóveda como su memoria. Cada cambio de la IA queda versionado y se puede deshacer ([más](docs/MCP.md)).
+- **Transcribir llamadas**: una barra en el borde de la pantalla escucha una llamada, una app, el equipo o el micrófono y transcribe en vivo (Windows, con tu clave de OpenRouter). La transcripción queda en la bandeja de tu cuaderno.
+- **Nota rápida** desde la bandeja del sistema, sin abrir la ventana.
 - **Tema claro y oscuro**, interfaz en **español e inglés**.
 - **Fórmulas LaTeX** (`$…$`, `$$…$$`) con KaTeX incluido, con botones en la barra de formato; **notas al pie**, **favoritas** y **exportar a PDF**.
 
@@ -133,14 +140,31 @@ Para conectarlo, entrá a **Ajustes → Memoria para IA** y copiá el comando pa
 
 ### Descargar
 
-Los instaladores se publican en [**Releases**](https://github.com/chewax/geode/releases). Windows es la plataforma principal hoy; macOS y Linux se pueden compilar desde el código.
+Bajá el instalador de tu sistema de [**Releases**](https://github.com/o7labs-uy/geode/releases/latest). Desde la versión 2, Geode se actualiza solo: descarga la versión nueva y te ofrece reiniciar cuando está lista.
+
+| Sistema | Archivo | Estado |
+|---|---|---|
+| Windows 10 y 11 | `.exe` | Plataforma principal |
+| macOS 12+ (Apple Silicon) | `.dmg` | Experimental |
+| Linux x64 | `.AppImage` | Experimental |
+
+En macOS y Linux todavía no andan la transcripción de llamadas ni el corrector.
+
+### Si venís de la versión 1 (Electron)
+
+1. **Desinstalá la versión 1.** Tus notas y ajustes no se borran.
+2. **Instalá la 2.** Al abrirla trae tus cuadernos, ajustes y plugins.
+3. **Volvé a conectar GitHub y a cargar tu clave de OpenRouter**, si los usabas: estaban cifrados para la app anterior.
+4. **Si usabas la memoria para IA**, copiá de nuevo el comando desde Ajustes → Memoria para IA.
+
+La versión Electron está **discontinuada**: no recibe más cambios ni arreglos. Su código queda en la rama [`electron`](https://github.com/o7labs-uy/geode/tree/electron).
 
 ### Desde el código
 
-Requisitos: **Node.js 22+** y **npm**.
+Requisitos: **Node.js 22+**, **npm**, **Rust** estable y las [dependencias de Tauri](https://v2.tauri.app/start/prerequisites/) de tu sistema.
 
 ```bash
-git clone https://github.com/chewax/geode.git
+git clone https://github.com/o7labs-uy/geode.git
 ```
 
 ```bash
@@ -154,8 +178,6 @@ npm install
 ```bash
 npm run dev
 ```
-
-> Si al arrancar aparece «Electron uninstall», el binario de Electron no se descargó. Corré `node node_modules/electron/install.js` y volvé a probar.
 
 ## Uso
 
@@ -171,6 +193,7 @@ npm run dev
 | `Ctrl+S` | Guardar una versión con nombre |
 | `Ctrl+P` | Paleta de comandos |
 | `Ctrl+O` | Abrir una nota por su nombre |
+| `Ctrl+F` / `Ctrl+H` | Buscar y reemplazar en la nota |
 | `Ctrl+Shift+F` | Buscar en todas las notas (`#etiqueta`, `estado:pendiente`, `fecha:>2026-01-01`) |
 | `Ctrl+Shift+A` | Preguntarle al agente |
 | `Ctrl+Shift+D` | Abrir la nota de hoy |
@@ -215,26 +238,28 @@ Los plugins agregan comandos, paneles, ítems en la barra de estado y **bloques 
 
 ```mermaid
 flowchart LR
-  subgraph Renderer["Renderer (React, sandbox)"]
+  subgraph Ventana["Ventana (React, sin acceso al sistema)"]
     UI[Interfaz] --- Host[Host de plugins]
     Host -. MessagePort .- P1[[Plugin aislado<br/>iframe]]
   end
-  subgraph Main["Proceso main (Node)"]
-    Vault[VaultService<br/>archivos]
-    Git[GitService<br/>isomorphic-git]
-    AI[AiService<br/>OpenRouter o CLI]
-    GH[GithubService<br/>respaldo]
+  subgraph Rust["Rust (Tauri)"]
+    Vault[vault.rs<br/>archivos]
+    Git[git.rs<br/>libgit2]
+    AI[ai.rs<br/>OpenRouter o CLI]
+    GH[github.rs<br/>respaldo]
+    Eco[eco/<br/>audio y transcripción]
   end
-  UI -- IPC tipado<br/>window.geode --> Main
+  UI -- contrato tipado<br/>window.geode --> Rust
   Vault --> Disk[(Carpeta .md)]
   Git --> Disk
   GH --> Cloud[(GitHub privado)]
 ```
 
-- **Renderer sandboxeado** (`contextIsolation`, sin Node) que habla con el main solo por un contrato IPC tipado (`src/shared/ipc.ts`).
-- **isomorphic-git**: no hace falta tener git instalado. La detección de cambios compara el contenido real (inmune al *racy git*).
+- **La ventana no toca disco ni sistema**: le pide todo a Rust por un único comando y un contrato tipado (`src/shared/ipc.ts`).
+- **libgit2 incluido**: no hace falta tener git instalado. La detección de cambios compara el contenido real (inmune al *racy git*).
 - **Escrituras atómicas** (temporal → fsync → rename): una nota nunca queda a medio escribir.
-- **Plugins** en iframes de origen opaco, servidos con su propia CSP. El renderer principal no tiene `unsafe-eval`.
+- **Plugins** en iframes de origen opaco, servidos con su propia CSP. La ventana principal no tiene `unsafe-eval`.
+- **Actualizaciones firmadas**: una descarga que no lleva la firma de Geode no se instala.
 
 Más detalle en [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) y [`docs/PLUGINS-ARQUITECTURA.md`](docs/PLUGINS-ARQUITECTURA.md).
 
@@ -242,31 +267,34 @@ Más detalle en [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) y [`docs/PLUGINS-
 
 | Comando | Qué hace |
 |---|---|
-| `npm run dev` | App en modo desarrollo (recarga en caliente) |
-| `npm test` | Tests (Vitest) |
-| `npm run typecheck` | Chequeo de tipos del main y del renderer |
-| `npm run build` | Typecheck + build de producción |
-| `npm run dist` | Instaladores con electron-builder |
+| `npm run dev` | App en modo desarrollo, con sus propios ajustes (recarga en caliente) |
+| `npm test` | Tests de la interfaz (Vitest) |
+| `npm run test:rust` | Tests de todo lo demás |
+| `npm run typecheck` | Chequeo de tipos |
+| `npm run build` | Instalador, en `src-tauri/target/release/bundle` |
+
+`GEODE_DIR` cambia la carpeta de datos, para probar sin tocar la de siempre.
 
 ```
 src/
-  main/        Proceso main: ventana, IPC, servicios (vault, git, github, ia, plugins, dictado)
-  preload/     Puente window.geode (CommonJS, requerido por el sandbox)
   renderer/    App React: editor, paneles, vista previa, plugins
-  shared/      Contrato IPC y módulos puros (enlaces, búsqueda, tablas, Obsidian)
-tests/         Tests de los módulos puros y de los servicios sobre carpetas temporales
+  renderer/public/eco/   La barra de transcripción
+  shared/      Contrato con Rust, módulos puros y traducciones
+src-tauri/
+  src/         Todo lo demás: ventana, notas, git, GitHub, IA, MCP, audio
+tests/         Tests de la interfaz (los de Rust van junto al código)
 docs/          Arquitectura, guía de plugins, capturas
 examples/      Plugins de ejemplo
 ```
 
-**Stack:** Electron, React, TypeScript, Vite/electron-vite, CodeMirror 6, isomorphic-git, marked + DOMPurify, Mermaid, Vitest.
+**Stack:** Tauri, Rust, libgit2, React, TypeScript, Vite, CodeMirror 6, marked + DOMPurify, Mermaid, Vitest.
 
 ## Contribuir
 
 ¡Las contribuciones son muy bienvenidas! No hace falta ser experto: hay lugar para código, diseño, documentación, traducciones, plugins y reportes de errores.
 
 1. Leé la [**guía de contribución**](CONTRIBUTING.md): cómo levantar el proyecto, convenciones y cómo abrir un PR.
-2. Buscá un issue con la etiqueta [`good first issue`](https://github.com/chewax/geode/labels/good%20first%20issue) o [`ayuda bienvenida`](https://github.com/chewax/geode/labels/help%20wanted), o proponé una idea en [Discussions](https://github.com/chewax/geode/discussions).
+2. Buscá un issue con la etiqueta [`good first issue`](https://github.com/o7labs-uy/geode/labels/good%20first%20issue) o [`ayuda bienvenida`](https://github.com/o7labs-uy/geode/labels/help%20wanted), o proponé una idea en [Discussions](https://github.com/o7labs-uy/geode/discussions).
 3. Abrí tu PR. Te vamos a ayudar a llevarlo a buen puerto.
 
 Este proyecto sigue un [**código de conducta**](CODE_OF_CONDUCT.md). Para reportar una vulnerabilidad, mirá la [**política de seguridad**](SECURITY.md).
@@ -282,7 +310,8 @@ Este proyecto sigue un [**código de conducta**](CODE_OF_CONDUCT.md). Para repor
 - [ ] Vistas en tabla por propiedades
 - [ ] Live preview (editar viendo el formato)
 - [ ] Permisos de plugins con consentimiento y listado de la comunidad
-- [ ] Instaladores firmados para macOS y Linux
+- [x] Actualizaciones automáticas
+- [ ] macOS y Linux a la par de Windows
 - [ ] App móvil
 
 Las ideas sueltas viven en [`docs/IDEAS.md`](docs/IDEAS.md). Los cambios de cada versión, en el [CHANGELOG](CHANGELOG.md).
@@ -295,7 +324,7 @@ En pocas palabras: podés usarlo, modificarlo y distribuirlo, también con fines
 
 ## Agradecimientos
 
-A los proyectos sobre los que está construido Geode: [Electron](https://www.electronjs.org/), [React](https://react.dev/), [CodeMirror](https://codemirror.net/), [isomorphic-git](https://isomorphic-git.org/), [marked](https://marked.js.org/), [DOMPurify](https://github.com/cure53/DOMPurify), [Mermaid](https://mermaid.js.org/), [Lucide](https://lucide.dev/) y [Vitest](https://vitest.dev/). Y a [Obsidian](https://obsidian.md), por mostrar cómo puede ser una buena app de notas.
+A los proyectos sobre los que está construido Geode: [Tauri](https://tauri.app/), [React](https://react.dev/), [CodeMirror](https://codemirror.net/), [libgit2](https://libgit2.org/), [marked](https://marked.js.org/), [DOMPurify](https://github.com/cure53/DOMPurify), [Mermaid](https://mermaid.js.org/), [Lucide](https://lucide.dev/) y [Vitest](https://vitest.dev/). Y a [Obsidian](https://obsidian.md), por mostrar cómo puede ser una buena app de notas.
 
 <div align="center">
 <br/>

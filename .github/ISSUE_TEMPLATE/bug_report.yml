@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         ¡Gracias por avisar! Cuanto más detalle, más rápido lo arreglamos.
-        Si es una vulnerabilidad de seguridad, **no** la publiques acá: seguí la [política de seguridad](https://github.com/chewax/geode/blob/main/SECURITY.md).
+        Si es una vulnerabilidad de seguridad, **no** la publiques acá: seguí la [política de seguridad](https://github.com/o7labs-uy/geode/blob/main/SECURITY.md).
   - type: textarea
     id: descripcion
     attributes:

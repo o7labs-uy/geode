@@ -14,6 +14,8 @@ export interface SidebarSectionProps {
   actions?: ReactNode
   /** Si el cuerpo crece para llenar el alto disponible del sidebar. */
   flex?: boolean
+  /** Arranca colapsada hasta que la persona la abra. */
+  startCollapsed?: boolean
   /** Contenido de la sección (p. ej. el árbol de notas). */
   children: ReactNode
 }
@@ -34,11 +36,15 @@ export function SidebarSection({
   count,
   actions,
   flex,
+  startCollapsed,
   children
 }: SidebarSectionProps): JSX.Element {
   const key = `geode.section.${id}.collapsed`
-  // Lectura defensiva: cualquier valor ausente/manipulado degrada a "expandido".
-  const [collapsed, setCollapsed] = useState<boolean>(() => localStorage.getItem(key) === '1')
+  const [collapsed, setCollapsed] = useState<boolean>(() => {
+    // Cualquier valor ausente o manipulado degrada al estado inicial.
+    const saved = localStorage.getItem(key)
+    return startCollapsed ? saved !== '0' : saved === '1'
+  })
 
   const toggle = useCallback((): void => {
     setCollapsed((v) => {

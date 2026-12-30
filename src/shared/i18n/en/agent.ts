@@ -20,7 +20,9 @@ export const agent: Record<string, string> = {
   'Resumime esta nota en tres puntos': 'Summarize this note in three points',
   'Juntá mis notas sobre un tema en una nueva': 'Combine my notes on a topic into a new one',
   'Nueva conversación': 'New conversation',
-  'Para usar el agente, activá la IA y elegí un motor.': 'To use the agent, turn on AI and choose an engine.',
+  'Para usar el agente, elegí un motor de IA.': 'To use the agent, choose an AI engine.',
+  'La IA está apagada.': 'AI is turned off.',
+  'Activar la IA': 'Turn on AI',
   'Configurar la IA': 'Set up AI',
   'Preguntá por algo que escribiste o pedí un cambio en tus notas.':
     'Ask about something you wrote, or request a change to your notes.',

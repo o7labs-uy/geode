@@ -15,6 +15,8 @@
 
 * {
   box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
 }
 
 html,
@@ -75,7 +77,7 @@ button.primary {
 }
 
 /* Variante destructiva: rojo para señalar acciones sobre disco (borrar), NO el
-   acento morado. Misma geometría que .primary. */
+   acento. Misma geometría que .primary. */
 button.danger {
   background: #ff6b6b;
   color: #16161a;
@@ -104,7 +106,7 @@ button.danger:active {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  -webkit-app-region: drag; /* ventana frameless: la pantalla entera arrastra */
+  --app-region: drag; /* ventana frameless: la pantalla entera arrastra */
 }
 
 /* Franja superior con los controles de ventana en bienvenida/error. */
@@ -116,11 +118,11 @@ button.danger:active {
   height: 40px;
   display: flex;
   justify-content: flex-end;
-  -webkit-app-region: drag;
+  --app-region: drag;
 }
 
 .welcome .primary {
-  -webkit-app-region: no-drag;
+  --app-region: no-drag;
 }
 
 .welcome h1 {
@@ -156,7 +158,7 @@ button.danger:active {
   padding-left: 12px;
   border-bottom: 1px solid var(--border);
   background: var(--panel);
-  -webkit-app-region: drag;
+  --app-region: drag;
   user-select: none;
 }
 
@@ -220,12 +222,12 @@ button.danger:active {
   display: flex;
   align-items: center;
   gap: 4px;
-  -webkit-app-region: no-drag;
+  --app-region: no-drag;
 }
 
 /* Botones de la barra: ghost prolijos; el CTA (Guardar versión) lleva el acento. */
 .tb-btn {
-  -webkit-app-region: no-drag;
+  --app-region: no-drag;
   height: 28px;
   padding: 0 10px;
   gap: 6px;
@@ -248,8 +250,8 @@ button.danger:active {
 
 .tb-btn.active {
   color: var(--accent);
-  background: rgba(183, 148, 246, 0.12);
-  border-color: rgba(183, 148, 246, 0.4);
+  background: rgb(from var(--accent) r g b / 0.12);
+  border-color: rgb(from var(--accent) r g b / 0.4);
 }
 
 .tb-btn.cta {
@@ -283,7 +285,7 @@ button.danger:active {
   display: flex;
   align-items: stretch;
   margin-left: 4px;
-  -webkit-app-region: no-drag;
+  --app-region: no-drag;
 }
 
 .win-btn {
@@ -323,7 +325,7 @@ button.danger:active {
 .branch-chip.work {
   color: var(--accent);
   border-color: var(--accent);
-  background: rgba(183, 148, 246, 0.12);
+  background: rgb(from var(--accent) r g b / 0.12);
   font-family: 'JetBrains Mono', Consolas, monospace;
 }
 
@@ -381,17 +383,21 @@ body.resizing-col {
 }
 
 /* ── Sección colapsable (estilo VSCode-Explorer) ─────────────────────────── */
+/* Si no entran todas, ceden alto y scrollean por dentro, pero la cabecera siempre se
+   ve y el Explorador conserva unas filas. */
 .sidebar-section {
   display: flex;
   flex-direction: column;
-  min-height: 0;
+  min-height: 22px;
 }
 
 .sidebar-section.flex {
   flex: 1;
+  min-height: 150px;
 }
 
 .sidebar-section-header {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   height: 22px;
@@ -631,7 +637,7 @@ body.resizing-col {
 }
 
 .vault-menu li:hover {
-  background: rgba(183, 148, 246, 0.14);
+  background: rgb(from var(--accent) r g b / 0.14);
 }
 
 .vault-menu .sel {
@@ -882,7 +888,7 @@ body.resizing-col {
 }
 
 .ctx-menu li:hover {
-  background: rgba(183, 148, 246, 0.14);
+  background: rgb(from var(--accent) r g b / 0.14);
 }
 
 .ctx-menu .ctx-sep {
@@ -1366,7 +1372,7 @@ body.resizing-row { cursor: row-resize; user-select: none; }
 
 .graph-row.head {
   cursor: default;
-  background: rgba(183, 148, 246, 0.08);
+  background: rgb(from var(--accent) r g b / 0.08);
 }
 
 .graph-row.dim {
@@ -1752,11 +1758,11 @@ body.resizing-row { cursor: row-resize; user-select: none; }
 }
 
 .model-row:hover {
-  background: rgba(183, 148, 246, 0.08);
+  background: rgb(from var(--accent) r g b / 0.08);
 }
 
 .model-row.sel {
-  background: rgba(183, 148, 246, 0.16);
+  background: rgb(from var(--accent) r g b / 0.16);
   outline: 1px solid var(--accent);
 }
 
@@ -1784,11 +1790,11 @@ body.resizing-row { cursor: row-resize; user-select: none; }
 }
 
 .engine-row:hover {
-  background: rgba(183, 148, 246, 0.08);
+  background: rgb(from var(--accent) r g b / 0.08);
 }
 
 .engine-row.sel {
-  background: rgba(183, 148, 246, 0.16);
+  background: rgb(from var(--accent) r g b / 0.16);
   border-color: var(--accent);
 }
 
@@ -1934,13 +1940,13 @@ body.resizing-row { cursor: row-resize; user-select: none; }
   align-items: center;
   gap: 3px;
   color: var(--accent);
-  border-color: rgba(183, 148, 246, 0.5);
-  background: rgba(183, 148, 246, 0.12);
+  border-color: rgb(from var(--accent) r g b / 0.5);
+  background: rgb(from var(--accent) r g b / 0.12);
 }
 
 /* Botón para editar etiquetas en cada fila del grafo (tenue, se realza al hover). */
 .tag-btn {
-  -webkit-app-region: no-drag;
+  --app-region: no-drag;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1960,7 +1966,7 @@ body.resizing-row { cursor: row-resize; user-select: none; }
 .tag-btn:hover {
   border: none;
   color: var(--accent);
-  background: rgba(183, 148, 246, 0.14);
+  background: rgb(from var(--accent) r g b / 0.14);
 }
 
 /* Barra de filtro por etiqueta: solo botón + filtros activos (escala a ∞ etiquetas). */
@@ -2005,7 +2011,7 @@ body.resizing-row { cursor: row-resize; user-select: none; }
 .tag-filter-btn.on {
   color: var(--accent);
   border-color: var(--accent);
-  background: rgba(183, 148, 246, 0.12);
+  background: rgb(from var(--accent) r g b / 0.12);
 }
 
 /* Popover con búsqueda de etiquetas. */
@@ -2041,7 +2047,7 @@ body.resizing-row { cursor: row-resize; user-select: none; }
 }
 
 .tag-filter-list li:hover {
-  background: rgba(183, 148, 246, 0.14);
+  background: rgb(from var(--accent) r g b / 0.14);
 }
 
 .tag-filter-list li.sel {
@@ -2224,7 +2230,7 @@ body.resizing-row { cursor: row-resize; user-select: none; }
 }
 
 .branch-switch-menu li:hover {
-  background: rgba(183, 148, 246, 0.14);
+  background: rgb(from var(--accent) r g b / 0.14);
 }
 
 .branch-switch-menu li.sel {
@@ -3177,7 +3183,7 @@ body.resizing-row { cursor: row-resize; user-select: none; }
 
 /* Banner de ancho completo: "Estás viendo el pasado" (SOFT-05). */
 .time-banner {
-  -webkit-app-region: no-drag;
+  --app-region: no-drag;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -3292,7 +3298,7 @@ body.resizing-row { cursor: row-resize; user-select: none; }
   box-shadow: inset 0 2px 0 color-mix(in srgb, var(--head) 55%, transparent);
 }
 
-.main.past .epane-body > * {
+.main.past .epane-content > * {
   opacity: 0.9;
 }
 
@@ -3412,7 +3418,7 @@ body.resizing-row { cursor: row-resize; user-select: none; }
 
 /* Texto sobre el acento: blanco en claro (el morado es más oscuro). */
 :root[data-theme='light'] button.primary,
-:root[data-theme='light'] .tb-btn.cta,
+:root[data-theme='light'] .tb-btn.cta:hover:not(:disabled),
 :root[data-theme='light'] .chip.branch-chip.current,
 :root[data-theme='light'] .chip.head-chip,
 :root[data-theme='light'] .time-banner .tb-btn.primary.head {
@@ -4140,6 +4146,7 @@ kbd {
 .inbox-item.active .inbox-item-name { color: var(--accent); }
 .inbox-item-time { color: var(--muted); font-size: 11.5px; }
 /* El botón de eliminar ocupa el lugar de la hora al pasar el mouse o enfocarlo. */
+.inbox-folder { margin: 6px 0 8px; color: var(--text); overflow-wrap: anywhere; user-select: text; }
 .inbox-row { position: relative; }
 .inbox-row .node-del { position: absolute; top: 5px; right: 8px; }
 .inbox-row:hover .inbox-item:enabled .inbox-item-time,
@@ -4231,3 +4238,92 @@ kbd {
 .inbox-field button:disabled { opacity: 0.5; cursor: default; }
 .inbox-field .hint { margin: 0; padding: 8px 0; }
 .inbox-subhead { margin: 18px 0 0; font-size: 14px; font-weight: 600; }
+
+/* ── Tareas (sidebar) y casillas de la vista previa ───────────────────────── */
+.tasks-panel { padding: 2px 8px 8px; max-height: 30vh; overflow-y: auto; }
+.tasks-note { margin: 6px 0 2px; font-size: 11px; font-weight: 600; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tasks-list { list-style: none; margin: 0; padding: 0; }
+.task-row { display: flex; align-items: center; gap: 6px; border-radius: 4px; padding-left: 4px; }
+.task-row:hover { background: var(--panel-2); }
+.task-row input, input[data-task-line] { accent-color: var(--accent); cursor: pointer; flex-shrink: 0; }
+.task-row button { flex: 1; min-width: 0; display: block; border: none; background: none; padding: 3px 4px; font-size: 12.5px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ── Buscar y reemplazar en la nota (panel de CodeMirror) ─────────────────── */
+.cm-host .cm-panels { background: var(--panel); color: var(--text); border-color: var(--border); }
+.cm-host .cm-search { padding: 8px 28px 8px 10px; font-family: inherit; font-size: 12.5px; }
+.cm-host .cm-search .cm-textfield { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 5px; padding: 4px 8px; font-size: 12.5px; }
+.cm-host .cm-search .cm-button { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 5px; padding: 4px 8px; font-size: 12px; }
+.cm-host .cm-search label { font-size: 12px; color: var(--muted); }
+.cm-host .cm-search [name='close'] { color: var(--muted); font-size: 18px; right: 8px; top: 4px; }
+
+/* Corrector ortográfico */
+.cm-spell { text-decoration: underline wavy #e5534b 1px; text-underline-offset: 3px; text-decoration-skip-ink: none; }
+.ctx-spell { font-weight: 600; }
+
+/* ── Volver atrás (nota, sección o fragmento) ─────────────────────────────── */
+/* Sólo agrupa para poder inertizar el contenido: no participa del layout. */
+.epane-content { display: contents; }
+.rw-layer { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+.rw-handle {
+  position: absolute;
+  left: 4px;
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  pointer-events: auto;
+  color: var(--head);
+  background: color-mix(in srgb, var(--head) 14%, var(--bg));
+  border-color: transparent;
+}
+.rw-handle:hover { border-color: var(--head); }
+.rw-shade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  opacity: 0;
+  background: color-mix(in srgb, var(--head) 11%, transparent);
+  box-shadow: inset 2px 0 0 var(--head);
+  transition: opacity 0.15s ease-out;
+}
+.rw-handle:hover + .rw-shade { opacity: 1; }
+
+.rw-view { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; background: var(--bg); }
+.rw-doc {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 20px 28px;
+  font: 14px/1.6 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.rw-rest { color: var(--muted); padding: 0 14px; }
+.rw-scope { margin: 6px 0; padding: 10px 14px; border-radius: 0 6px 6px 0; background: var(--panel); box-shadow: inset 2px 0 0 var(--head); }
+.rw-line.heading { font-weight: 700; }
+.rw-view ins { text-decoration: none; border-radius: 3px; background: color-mix(in srgb, var(--head) 24%, transparent); }
+.rw-view del { color: var(--muted); text-decoration: line-through; }
+
+.rw-bar { padding: 10px 16px; border-top: 1px solid var(--border); background: var(--panel); font-size: 13px; }
+.rw-info { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 8px; }
+.rw-info > svg { color: var(--head); }
+.rw-legend { margin-left: auto; font-size: 12px; }
+.rw-legend ins { padding: 1px 5px; }
+.rw-ribbon { display: flex; align-items: center; gap: 8px; }
+.rw-track { flex: 1; min-width: 60px; max-width: 720px; }
+.rw-track input { display: block; width: 100%; height: 24px; margin: 0; accent-color: var(--head); cursor: pointer; }
+.rw-track input:focus-visible { outline: 2px solid var(--head); outline-offset: 2px; border-radius: 6px; }
+.rw-ticks { display: flex; justify-content: space-between; padding: 0 7px; pointer-events: none; }
+.rw-ticks i { width: 2px; height: 5px; border-radius: 1px; background: var(--muted); }
+.rw-ticks i.on { background: var(--head); }
+.rw-now { color: var(--muted); margin-right: auto; }
+.rw-bar button.primary { padding: 5px 12px; white-space: nowrap; }
+.rw-bar button:disabled { opacity: 0.45; cursor: default; }
+.rw-lost { margin: 8px 0 0; color: var(--muted); }
+.rw-undo { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-top: 1px solid var(--border); background: var(--panel); font-size: 13px; }
+.rw-undo > svg { color: var(--head); }
+.rw-undo span { flex: 1; min-width: 0; }
+@media (prefers-reduced-motion: reduce) { .rw-shade { transition: none; } }
+
+/* Versión nueva lista para instalar (barra de estado). */
+.update-ready { border: none; background: none; color: var(--accent); }

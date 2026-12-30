@@ -25,7 +25,7 @@ const DOT = 5
 /** Nombre de la rama de producción (coincide con PROD del servicio git). */
 const PROD = 'main'
 // Colores por columna (lane). El 0 es la línea principal.
-const LANE_COLORS = ['#b794f6', '#63b3ed', '#68d391', '#f6ad55', '#fc8181', '#f687b3']
+const LANE_COLORS = ['var(--accent)', '#63b3ed', '#68d391', '#f6ad55', '#fc8181', '#f687b3']
 
 /**
  * Árbol de versiones de todo el vault, estilo git. Cada commit es un punto en
@@ -380,7 +380,7 @@ export function VersionGraph({
                     cx={laneX(laneOf(c))}
                     cy={rowY(i)}
                     r={isHead ? DOT + 2 : DOT}
-                    fill={isHead ? color : '#1c1c22'}
+                    fill={isHead ? color : 'var(--panel)'}
                     stroke={color}
                     strokeWidth={2}
                   />

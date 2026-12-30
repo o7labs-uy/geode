@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Eco</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="edge" class="side" aria-hidden="true"></div>
+
+<div id="bar" class="side" role="toolbar" aria-label="Eco" aria-orientation="vertical">
+  <div id="now"><span class="dot"></span><span id="clock"></span></div>
+  <button id="stop" aria-label="Terminar y guardar"><svg class="solid"><use href="icons.svg#square"/></svg></button>
+  <button id="mic"></button>
+  <button id="listen"></button>
+  <button id="more" aria-label="Escuchar otra cosa"><svg><use href="icons.svg#radio"/></svg></button>
+  <hr>
+  <button id="note" aria-label="Nota rápida"><svg><use href="icons.svg#square-pen"/></svg></button>
+  <button id="text" aria-label="Transcripciones"><svg><use href="icons.svg#captions"/></svg></button>
+  <button id="open-geode" aria-label="Abrir Geode"><svg><use href="icons.svg#notebook-text"/></svg></button>
+  <button id="open-settings" aria-label="Ajustes"><svg><use href="icons.svg#settings"/></svg></button>
+</div>
+
+<div id="sources" class="side panel" role="group" aria-label="Qué escuchar" hidden></div>
+
+<section id="drawer" class="side panel" aria-labelledby="title" hidden>
+  <header>
+    <button class="icon" id="back" aria-label="Ver todas las transcripciones" title="Todas las transcripciones"><svg><use href="icons.svg#chevron-left"/></svg></button>
+    <div><h1 id="title" class="cut"></h1><p id="sub" class="cut"></p></div>
+    <button class="icon" id="copy" aria-label="Copiar transcripción" title="Copiar transcripción (Ctrl+Shift+C)"></button>
+    <button class="icon" id="close" aria-label="Cerrar panel" title="Cerrar (Esc)"><svg><use href="icons.svg#x"/></svg></button>
+  </header>
+
+  <div id="view-session" class="view">
+    <div id="scroll"><div id="transcript"></div><div id="interim" aria-hidden="true"></div></div>
+    <footer><span id="file"></span><button id="delete"></button></footer>
+  </div>
+
+  <div id="view-sessions" class="view">
+    <input id="query" type="search" aria-label="Buscar transcripción" placeholder="Buscar" autocomplete="off" spellcheck="false">
+    <div id="sessions"></div>
+  </div>
+
+  <form id="view-note" class="view">
+    <textarea id="note-text" aria-label="Nota" placeholder="Escribí lo que no te querés olvidar"></textarea>
+    <footer><span class="hint">Ctrl+Enter para guardar</span><button id="save-note"><svg><use href="icons.svg#save"/></svg>Guardar</button></footer>
+  </form>
+
+  <div id="view-settings" class="view">
+    <h2>Transcripción</h2>
+    <p id="key-state"></p>
+    <label for="key">API key de OpenRouter</label>
+    <form class="row" id="key-form"><input id="key" type="password" autocomplete="off"><button>Guardar</button></form>
+    <p class="hint">Se crea en openrouter.ai/settings/keys y se guarda en el almacén de credenciales del sistema. Es la misma que usa la IA de Geode. Se paga por uso, solo por el audio transcripto.</p>
+    <label for="language">Idioma</label>
+    <select id="language"><option value="">Detectar</option><option value="es">Español</option><option value="en">Inglés</option><option value="pt">Portugués</option></select>
+    <label for="keyterms">Nombres y términos propios</label>
+    <textarea id="keyterms" rows="3" placeholder="Uno por línea: personas, empresas, productos"></textarea>
+    <label class="check"><input type="checkbox" id="capture_mic"> Transcribir también mi micrófono</label>
+
+    <h2>Escucha automática</h2>
+    <label class="check"><input type="checkbox" id="auto_capture"> Escuchar sola estas aplicaciones cuando las use</label>
+    <ul id="watched"></ul>
+    <div class="row"><select id="add-app" aria-label="Aplicación para agregar"></select><button id="add">Agregar</button></div>
+    <p class="hint">Si falta una, hacela sonar y volvé a Ajustes.</p>
+
+    <h2>Archivos</h2>
+    <p class="hint">Al terminar, cada sesión queda en un archivo Markdown en esta carpeta. Si no elegís otra, es la bandeja del cuaderno abierto.</p>
+    <div class="row"><input id="folder" aria-label="Carpeta" readonly><button id="choose-folder">Cambiar</button><button id="reset-folder">Usar la bandeja</button></div>
+    <button id="open-folder"><svg><use href="icons.svg#folder"/></svg>Abrir la carpeta</button>
+
+    <h2>Apariencia</h2>
+    <label for="theme">Tema</label>
+    <select id="theme"><option value="oscuro">Oscuro</option><option value="claro">Claro</option><option value="sistema">Como el sistema</option></select>
+    <p id="edges-label">Borde de la pantalla</p>
+    <div class="row" id="edges" role="group" aria-labelledby="edges-label"><button data-left="true">Izquierdo</button><button data-left="false">Derecho</button></div>
+    <p class="hint" id="version"></p>
+  </div>
+</section>
+
+<div id="toast" class="side" role="status" hidden><span></span><button class="icon" aria-label="Cerrar aviso"><svg><use href="icons.svg#x"/></svg></button></div>
+<script src="app.js"></script>
+</body>
+</html>

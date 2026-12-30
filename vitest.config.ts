@@ -8,8 +8,7 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   resolve: {
     alias: {
-      '@shared': resolve('src/shared'),
-      '@domain': resolve('src/domain')
+      '@shared': resolve('src/shared')
     }
   },
   test: {

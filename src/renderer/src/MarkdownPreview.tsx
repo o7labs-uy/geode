@@ -4,11 +4,13 @@ import { Marked, type Token, type TokenizerAndRendererExtension } from 'marked'
 import markedFootnote from 'marked-footnote'
 import DOMPurify from 'dompurify'
 import { displayName, isNotePath, resolveLink } from '@shared/links'
-import { extOf, isImagePath, resolveRelativeSrc, vaultFileUrl } from '@shared/attachments'
+import { schemeOrigin, VAULT_SCHEME, extOf, isImagePath, resolveRelativeSrc, vaultFileUrl } from '@shared/attachments'
 import { isColorLike, readProperties, splitFrontmatter, stripComments, type Property } from '@shared/obsidian'
 import { usePluginHost } from './plugins'
 import type { PluginHost } from './plugins'
 import { useTheme } from './theme'
+import { extractTasks } from '@shared/tasks'
+import { normalizeEol, parseBlocks } from '@shared/rewind'
 import { t } from '@shared/i18n'
 
 /** Escapa texto para meterlo en HTML/atributos. */
@@ -247,6 +249,40 @@ function previewBody(source: string): string {
   return stripComments(fm ? source.slice(fm.end) : source)
 }
 
+/**
+ * Une cada casilla dibujada con su línea en la nota y la habilita. Va por orden:
+ * si la cantidad o el estado no coinciden (HTML a mano, notas al pie con
+ * tareas…) quedan de sólo lectura, para no marcar nunca la equivocada.
+ */
+function linkTasks(root: DocumentFragment, source: string): void {
+  const boxes = [...root.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')]
+  const tasks = extractTasks(source)
+  if (boxes.length !== tasks.length || boxes.some((b, i) => b.hasAttribute('checked') !== tasks[i].done)) return
+  boxes.forEach((b, i) => {
+    b.removeAttribute('disabled')
+    b.setAttribute('data-task-line', String(tasks[i].line))
+    b.setAttribute('aria-label', tasks[i].text)
+  })
+}
+
+/**
+ * Anota en cada bloque dibujado la línea donde empieza en la nota. Va por orden; si
+ * no coinciden uno a uno (HTML a mano, comentarios…) se anotan sólo los títulos, y
+ * si tampoco coinciden, nada: mejor sin reloj que con el de otro bloque.
+ */
+function linkLines(root: DocumentFragment, source: string): void {
+  const level = (el: Element): number => Number(/^H([1-6])$/.exec(el.tagName)?.[1] ?? 0)
+  const link = (els: Element[], blocks: { start: number; level: number }[]): boolean => {
+    if (els.length !== blocks.length || els.some((el, i) => level(el) !== blocks[i].level)) return false
+    els.forEach((el, i) => el.setAttribute('data-line', String(blocks[i].start)))
+    return true
+  }
+  const els = [...root.children].filter((el) => !el.classList.contains('footnotes'))
+  // Las definiciones (`[^1]: …`, `[x]: url`) no se dibujan en su lugar.
+  const blocks = parseBlocks(normalizeEol(source)).filter((b) => b.level > 0 || !/^ {0,3}\[[^\]]+\]:/.test(b.text))
+  if (!link(els, blocks)) link(els.filter((el) => level(el) > 0), blocks.filter((b) => b.level > 0))
+}
+
 /** Markdown (sin frontmatter ni comentarios) → HTML saneado. */
 function toHtml(source: string): string {
   return DOMPurify.sanitize(md().parse(previewBody(source), { async: false }) as string)
@@ -254,6 +290,10 @@ function toHtml(source: string): string {
 
 export interface MarkdownPreviewProps {
   source: string
+  /** Marcar una tarea (línea 0-based). Sin esto, las casillas son de sólo lectura. */
+  onToggleTask?: (line: number) => void
+  /** Anotar la línea de cada bloque (`data-line`), para el reloj de volver atrás. */
+  markLines?: boolean
   /** Ruta de la nota (para resolver imágenes y enlaces relativos). */
   notePath?: string | null
   /** Archivos de la bóveda, para resolver `[[...]]`. */
@@ -282,7 +322,9 @@ export function MarkdownPreview({
   previewOid,
   onOpenLink,
   onOpenTag,
-  loadNote
+  loadNote,
+  onToggleTask,
+  markLines
 }: MarkdownPreviewProps): JSX.Element {
   /** Contenido de las notas incrustadas (ruta → texto), cargado a demanda. */
   const [embedded, setEmbedded] = useState<Record<string, string>>({})
@@ -298,6 +340,7 @@ export function MarkdownPreview({
   const registryVersion = useSyncExternalStore(host?.subscribe ?? noopSubscribe, host?.getVersion ?? zero)
   const props: Property[] | null = useMemo(() => readProperties(source), [source])
 
+  const canToggle = !!onToggleTask
   const all = files ?? []
   const from = notePath ?? null
 
@@ -334,6 +377,7 @@ export function MarkdownPreview({
   const html = useMemo(() => {
     const tpl = document.createElement('template')
     tpl.innerHTML = toHtml(source)
+    if (canToggle) linkTasks(tpl.content, source)
 
     const fix = (root: DocumentFragment | Element, depth: number): void => {
       root.querySelectorAll('span.embed[data-embed]').forEach((span) => {
@@ -399,8 +443,9 @@ export function MarkdownPreview({
         }
       })
 
-      root.querySelectorAll('img:not([src^="geode-vault:"])').forEach((img) => {
+      root.querySelectorAll('img').forEach((img) => {
         const src = img.getAttribute('src') ?? ''
+        if (src.startsWith(schemeOrigin(VAULT_SCHEME))) return
         const rel = from ? resolveRelativeSrc(from, src) : null
         // Externas (http/data): se dejan; la CSP decide qué carga.
         if (!rel) return
@@ -432,9 +477,14 @@ export function MarkdownPreview({
 
     fix(tpl.content, 0)
     replaceCodeBlocks(tpl.content, host, blocks)
+    if (markLines) linkLines(tpl.content, source)
     return tpl.innerHTML
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [source, notePath, files, previewOid, embedded, blocks, registryVersion])
+  }, [source, notePath, files, previewOid, embedded, blocks, registryVersion, canToggle, markLines])
+
+  // Objeto estable: con uno nuevo por render, React vuelve a escribir el HTML y el
+  // primer clic en un panel sin foco se pierde (el nodo cambia entre apretar y soltar).
+  const inner = useMemo(() => ({ __html: html }), [html])
 
   // Dibuja (async) los bloques con renderizador de plugin que todavía no estén.
   useEffect(() => {
@@ -459,6 +509,12 @@ export function MarkdownPreview({
   }, [source, registryVersion, blocks])
 
   const onClick = (e: MouseEvent<HTMLDivElement>): void => {
+    const box = (e.target as HTMLElement).closest('input[data-task-line]')
+    if (box) {
+      e.preventDefault() // la casilla se redibuja desde el texto de la nota
+      onToggleTask?.(Number(box.getAttribute('data-task-line')))
+      return
+    }
     const a = (e.target as HTMLElement).closest('a')
     if (!a) return
     e.preventDefault() // nunca navegar la ventana de la app
@@ -496,7 +552,7 @@ export function MarkdownPreview({
     <div className="md-preview" onClick={onClick}>
       {props && props.length > 0 && <PropertiesView props={props} onOpenTag={onOpenTag} />}
       {props === null && <p className="props-error">{t('Las propiedades de esta nota tienen un formato inválido.')}</p>}
-      <div dangerouslySetInnerHTML={{ __html: html }} />
+      <div dangerouslySetInnerHTML={inner} />
     </div>
   )
 }

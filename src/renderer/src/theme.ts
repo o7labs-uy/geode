@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 
 /**
  * Tema visual (claro/oscuro). Preferencia por dispositivo: se guarda en
- * localStorage como el ancho del sidebar. 'sistema' sigue al SO en vivo.
+ * localStorage como el ancho del sidebar, y la barra de Eco usa la misma. 'sistema' sigue al SO en vivo.
  * El tema efectivo se aplica como `data-theme` en <html>; el CSS redefine las
  * variables de color y el editor reconfigura su resaltado sin remontarse.
  */
@@ -15,7 +15,7 @@ const media = window.matchMedia('(prefers-color-scheme: light)')
 
 function readPref(): ThemePref {
   const v = localStorage.getItem(KEY)
-  return v === 'claro' || v === 'oscuro' || v === 'sistema' ? v : 'sistema'
+  return v === 'claro' || v === 'oscuro' || v === 'sistema' ? v : 'oscuro'
 }
 
 let pref: ThemePref = readPref()
@@ -38,6 +38,12 @@ media.addEventListener('change', () => {
   if (pref === 'sistema') apply()
 })
 apply()
+// Se cambió desde la barra de Eco, que es otra ventana.
+window.addEventListener('storage', (e) => {
+  if (e.key !== KEY) return
+  pref = readPref()
+  apply()
+})
 
 /** Preferencia guardada (sistema/claro/oscuro). */
 export function getThemePref(): ThemePref {
