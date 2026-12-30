@@ -6,6 +6,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [2.1.0] - 2026-12-30
+
 ### Agregado
 - **Dictar y transcribir llamadas gratis, sin cuenta ni clave**: ahora se transcribe en tu computadora, también sin internet, y el audio no sale de tu equipo. En Ajustes → Inteligencia artificial, «Descargar» baja el modelo una sola vez (488 MB). OpenRouter queda como alternativa. Si ya tenías tu clave cargada, se sigue usando hasta que descargues el modelo.
 - **Recuperar un párrafo borrado**: una marca en el margen muestra lo que había ahí y lo trae de vuelta en su lugar, sin tocar el resto.
@@ -164,7 +166,9 @@ Geode pasa de Electron a **Tauri y Rust**. Es la misma app y los mismos cuaderno
 ### Agregado
 - Primera versión: notas Markdown locales con versionado automático sobre isomorphic-git.
 
-[Sin publicar]: https://github.com/chewax/geode/compare/v1.0.1...HEAD
+[Sin publicar]: https://github.com/o7labs-uy/geode/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/o7labs-uy/geode/compare/v2.0.0...v2.1.0
+[2.0.0]: https://github.com/o7labs-uy/geode/compare/v1.0.1...v2.0.0
 [1.0.1]: https://github.com/chewax/geode/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/chewax/geode/compare/v0.8.0...v1.0.0
 [0.8.1]: https://github.com/chewax/geode/compare/v0.6.0...v0.8.0
