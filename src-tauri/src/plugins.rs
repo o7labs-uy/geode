@@ -2,6 +2,7 @@
 //! se leen; el código corre aislado en un iframe (ver protocols.rs).
 
 use crate::i18n::{t, tf};
+use crate::fsx::atomic_write;
 use crate::settings;
 use anyhow::{Result, anyhow, bail};
 use serde_json::{Value, json};
@@ -9,9 +10,17 @@ use std::cmp::Ordering;
 use std::path::{Component, Path, PathBuf};
 
 /// Igual que `HOST_API_VERSION` en src/shared/ipc.ts.
-const API: u64 = 2;
+const API: u64 = 3;
 /// La que miran los plugins en `minAppVersion`.
 const GEODE: &str = env!("CARGO_PKG_VERSION");
+
+/// Los que se ofrecen en Ajustes: (plugin.json, main.js). Van dentro de la app.
+const CATALOG: [(&str, &str); 4] = [
+    (include_str!("../../examples/plugins/calendario/plugin.json"), include_str!("../../examples/plugins/calendario/main.js")),
+    (include_str!("../../examples/plugins/meta-diaria/plugin.json"), include_str!("../../examples/plugins/meta-diaria/main.js")),
+    (include_str!("../../examples/plugins/citas/plugin.json"), include_str!("../../examples/plugins/citas/main.js")),
+    (include_str!("../../examples/plugins/barras-de-progreso/plugin.json"), include_str!("../../examples/plugins/barras-de-progreso/main.js")),
+];
 
 pub fn dir() -> PathBuf {
     settings::dir().join("plugins")
@@ -86,6 +95,57 @@ pub fn list() -> Result<Vec<Value>> {
     scan(&dir(), &enabled())
 }
 
+/// `plugin.json` y `main.js` de uno del catálogo.
+fn offered(id: &str) -> Result<(&'static str, &'static str)> {
+    CATALOG
+        .into_iter()
+        .find(|(m, _)| serde_json::from_str::<Value>(m).is_ok_and(|m| m["id"] == id))
+        .ok_or_else(|| anyhow!(tf("Plugin no encontrado: {id}", &[("id", id)])))
+}
+pub fn catalog() -> Result<Vec<Value>> {
+    let installed = scan(&dir(), &json!({}))?;
+    CATALOG
+        .iter()
+        .map(|(m, _)| {
+            let m: Value = serde_json::from_str(m)?;
+            let mine = installed.iter().find(|p| p["manifest"]["id"] == m["id"]);
+            let version = |m: &Value| m["version"].as_str().unwrap_or_default().to_owned();
+            let update = mine.is_some_and(|p| compare(&version(&p["manifest"]), &version(&m)).is_lt());
+            Ok(json!({"manifest": m, "update": update}))
+        })
+        .collect()
+}
+/// La carpeta donde está instalado, o la que le toca. Nunca una ocupada por otro plugin.
+fn home(dir: &Path, id: &str) -> Result<PathBuf> {
+    let all = scan(dir, &json!({}))?;
+    if let Some(p) = all.iter().find(|p| p["manifest"]["id"] == id) {
+        return Ok(p["dir"].as_str().unwrap_or_default().into());
+    }
+    let free = dir.join(id);
+    if free.exists() {
+        bail!(tf("Ya hay otra carpeta con el nombre «{name}» en tus plugins", &[("name", id)]));
+    }
+    Ok(free)
+}
+pub fn install(dir: &Path, id: &str) -> Result<()> {
+    let (manifest, main) = offered(id)?;
+    let home = home(dir, id)?;
+    atomic_write(&home.join("main.js"), main)?;
+    atomic_write(&home.join("plugin.json"), manifest)
+}
+/// Borra sólo lo que instaló Geode; si la carpeta tenía algo más, queda.
+pub fn uninstall(dir: &Path, id: &str) -> Result<()> {
+    offered(id)?;
+    let home = home(dir, id)?;
+    for name in ["plugin.json", "main.js"] {
+        if home.join(name).exists() {
+            std::fs::remove_file(home.join(name))?;
+        }
+    }
+    let _ = std::fs::remove_dir(home);
+    Ok(())
+}
+
 fn source(dir: &Path, id: &str) -> Result<String> {
     let all = scan(dir, &json!({}))?;
     let p = all.iter().find(|p| p["manifest"]["id"] == id).ok_or_else(|| anyhow!(tf("Plugin no encontrado: {id}", &[("id", id)])))?;
@@ -109,6 +169,18 @@ fn plugins_are_checked() {
         std::fs::write(dir.path().join(name).join("main.js"), "hola").unwrap();
     };
     add("a", r#"{"id":"a","name":"A","main":"main.js","minAppVersion":"0.1.0"}"#);
+    for (m, _) in CATALOG {
+        let m: Value = serde_json::from_str(m).unwrap();
+        let id = m["id"].as_str().unwrap();
+        assert_eq!(incompatible(&m), None);
+        install(dir.path(), id).unwrap();
+        install(dir.path(), id).unwrap(); // actualizar pisa sólo lo propio
+        assert!(source(dir.path(), id).unwrap().contains(id));
+        uninstall(dir.path(), id).unwrap();
+        assert!(!dir.path().join(id).exists());
+    }
+    std::fs::create_dir(dir.path().join("citas")).unwrap();
+    std::fs::write(dir.path().join("citas/mio.txt"), "x").unwrap();
     add("b", r#"{"id":"b","name":"B","main":"../a/main.js","apiVersion":"2"}"#);
     add("c", r#"{"id":"c","name":"C","main":"main.js","minAppVersion":"99.0"}"#);
     add("d", "{");

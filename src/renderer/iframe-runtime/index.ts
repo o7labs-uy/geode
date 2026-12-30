@@ -107,9 +107,15 @@ function applyTheme(theme: 'dark' | 'light'): void {
   themed = true
   document.documentElement.setAttribute('data-theme', theme)
   const b = document.body
+  // Los mismos colores de Geode, para que un panel no desentone.
+  const colors = theme === 'light'
+    ? { bg: '#f3f1ec', text: '#1f1d26', muted: '#66636f', border: '#d9d5cb', accent: '#6d3fe0' }
+    : { bg: '#1c1c22', text: '#e6e6ea', muted: '#9a9aa6', border: '#2a2a32', accent: '#b794f6' }
+  for (const [name, value] of Object.entries(colors)) document.documentElement.style.setProperty(`--${name}`, value)
+  document.documentElement.style.colorScheme = theme
   b.style.margin = '0'
-  b.style.background = theme === 'light' ? '#fbfaf7' : '#16161a'
-  b.style.color = theme === 'light' ? '#1f1d26' : '#e6e6e6'
+  b.style.background = 'var(--bg)'
+  b.style.color = 'var(--text)'
   b.style.font = '13px system-ui, -apple-system, sans-serif'
 }
 
@@ -193,6 +199,7 @@ window.addEventListener('message', (event: MessageEvent): void => {
     started = true
     // Tema estático aplicado una vez (Geode es dark fijo); sin suscripción de cambio.
     applyTheme(msg.theme ?? 'dark')
+    document.documentElement.lang = msg.locale ?? 'es'
     bootstrap(msg.pluginId, msg.source, port)
     return
   }

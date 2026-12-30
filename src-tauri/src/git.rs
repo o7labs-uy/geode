@@ -378,6 +378,31 @@ pub fn commit_under(dir: &Path, path: &str, message: &str) -> Result<Option<Stri
     if paths.is_empty() { Ok(None) } else { commit_paths(dir, &paths, message, None) }
 }
 
+/// Deja `text` en el historial de una nota sin tocarla: una versión con ese texto y
+/// enseguida otra igual a la de ahora. Devuelve si hizo falta.
+pub fn park(dir: &Path, path: &str, text: &str, message: &str) -> Result<bool> {
+    disk_path(dir, path)?;
+    commit_under(dir, path, &tf("Antes de descartar el borrador de «{name}»", &[("name", crate::links::display_name(path))]))?;
+    with_lock(dir, "geode:park", || {
+        let repo = open(dir)?;
+        let branch = work_branch(&repo, dir)?;
+        let head = head_oid(&repo).context("HEAD")?;
+        let mut index = index_of(&repo, Some(head))?;
+        let blob = repo.blob(text.as_bytes())?;
+        if blob_at(&repo, head, path) == Some(blob) {
+            return Ok(false);
+        }
+        index.add(&entry(path, blob, FILE_MODE))?;
+        let sig = Author::local().signature()?;
+        let kept = write_commit(&repo, index.write_tree_to(&repo)?, &[head], &commit_message(message), &sig, &sig)?;
+        let back = tf("«{name}» sigue como estaba", &[("name", crate::links::display_name(path))]);
+        let tip = write_commit(&repo, repo.find_commit(head)?.tree_id(), &[kept], &commit_message(&back), &sig, &sig)?;
+        repo.reference(&format!("refs/heads/{branch}"), tip, true, "commit")?;
+        sync_index(&repo)?;
+        Ok(true)
+    })
+}
+
 /// Trae `paths` (ya copiados al disco de `dir`) desde el cuaderno `src` CON su historial:
 /// una versión acá por cada versión de allá en la que cambiaron, y encima `message`.
 ///
@@ -991,6 +1016,20 @@ fn merge_remote(repo: &Repository, base: Option<Oid>, local: Oid, remote: Oid) -
     let sig = Author::local().signature()?;
     let message = commit_message(&t("Integrar cambios de la nube"));
     Ok((write_commit(repo, tree, &[local, remote], &message, &sig, &sig)?, copies))
+}
+
+/// De dónde salió una copia "(versión de la nube)": la nota antes de separarse y cuándo
+/// se editó de cada lado. Vacío si el historial no lo dice (copia hecha a mano).
+pub fn cloud_origin(dir: &Path, note: &str, copy: &str) -> Result<Value> {
+    let repo = open(dir)?;
+    let none = json!({"base": null, "mine": null, "theirs": null});
+    let versions = versions_from(&repo, head_oid(&repo).into_iter().collect(), copy)?;
+    let Some(first) = versions.first().and_then(|v| v["oid"].as_str()) else { return Ok(none) };
+    let Some(merge) = repo.find_commit(parse(first)?)?.parents().next() else { return Ok(none) };
+    let (Ok(local), Ok(remote)) = (merge.parent_id(0), merge.parent_id(1)) else { return Ok(none) };
+    let base = repo.merge_base(local, remote).ok().filter(|b| blob_at(&repo, *b, note).is_some());
+    let edited = |tip| Ok::<_, anyhow::Error>(versions_from(&repo, vec![tip], note)?.last().map(|v| v["timestamp"].clone()));
+    Ok(json!({"base": base.map(|b| text_at(&repo, b, note)), "mine": edited(local)?, "theirs": edited(remote)?}))
 }
 
 /// "carpeta/nota.md" → "carpeta/nota (versión de la nube).md", numerada si ya existe.

@@ -1,0 +1,10 @@
+{
+  "id": "citas",
+  "name": "Citas",
+  "version": "1.0.0",
+  "description": "Insertá referencias mientras escribís.",
+  "author": "Geode",
+  "main": "main.js",
+  "apiVersion": 3,
+  "permissions": ["note:active", "editor:write"]
+}

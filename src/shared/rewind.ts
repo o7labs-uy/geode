@@ -156,6 +156,24 @@ function align(newer: Block[], older: Block[]): Link[] {
   return out
 }
 
+/** Algo que estuvo en la nota y ya no está. */
+export interface Deleted {
+  text: string
+  /** Última versión que lo tenía. */
+  timestamp: number
+}
+
+/** Vuelve a poner `gone` detrás del bloque `after` (-1 = al principio, tras las propiedades). */
+export function insertAfter(text: string, blocks: Block[], after: number, gone: string): string {
+  const lines = text.split('\n')
+  const at = after >= 0 ? blocks[after].end : (blocks[0]?.start ?? lines.length)
+  const head = lines.slice(0, at)
+  const tail = lines.slice(at)
+  if (head.length && head[head.length - 1].trim()) head.push('')
+  if (tail.length && tail[0].trim()) tail.unshift('')
+  return [...head, gone, ...tail].join('\n')
+}
+
 /** Historial ya leído de una nota; reconoce cada parte hacia atrás, versión por versión. */
 export class NoteTimeline {
   private readonly versions: NoteVersionText[]
@@ -247,6 +265,65 @@ export class NoteTimeline {
       last = here
     }
     return { stops: stops.reverse(), lost }
+  }
+
+  /**
+   * Lo que se borró y no volvió, por lugar: la clave es el índice del bloque actual
+   * detrás del cual estaba (-1 = al principio). De lo más nuevo a lo más viejo.
+   */
+  deleted(text: string): Map<number, Deleted[]> {
+    if (this.gone?.text !== text) this.gone = { text, found: this.findDeleted(text) }
+    return this.gone.found
+  }
+  private gone: { text: string; found: Map<number, Deleted[]> } | null = null
+
+  private findDeleted(text: string): Map<number, Deleted[]> {
+    const present = this.blocks(text)
+    const out = new Map<number, Deleted[]>()
+    /** Bloque actual al que corresponde (o detrás del cual estaba) cada bloque de `newer`. */
+    let anchors = present.map((_, k) => k)
+    let newer = present
+    for (let i = this.versions.length - 1; i >= 0; i--) {
+      const older = this.blocksAt(i)
+      const link = this.linkTo(i, newer)
+      const at: (number | undefined)[] = older.map(() => undefined)
+      /** Tramos donde no se sabe qué reemplazó a qué: ahí no se afirma que algo se borró. */
+      const unsure = new Set<number>()
+      newer.forEach((_, k) => {
+        const found = this.follow(newer, k, i, link)
+        if (typeof found === 'number') at[found] ??= anchors[k]
+        const l = link[k]
+        if (found === 'lost' && 'from' in l) for (let o = l.from; o < l.to; o++) unsure.add(o)
+      })
+      let before = -1
+      let run: Block[] = []
+      const flush = (): void => {
+        const gone = run.map((b) => (b.level ? `${'#'.repeat(b.level)} ${b.text}` : b.text)).join('\n\n')
+        run = []
+        if ((gone.match(/[\p{L}\p{N}]+/gu) ?? []).length < 3) return
+        const v = this.versions[i]
+        const list = out.get(before) ?? []
+        if (list.length < 5 && !list.some((d) => similarity(d.text, gone) >= 0.6)) {
+          list.push({ text: gone, timestamp: v.timestamp })
+          out.set(before, list)
+        }
+      }
+      const resolved = older.map((b, o) => {
+        const here = at[o]
+        if (here !== undefined) {
+          flush()
+          return (before = here)
+        }
+        const alive = present.some((p) => !!p.level === !!b.level && similarity(p.text, b.text) >= 0.5)
+        if (unsure.has(o) || alive) flush()
+        else run.push(b)
+        return before
+      })
+      flush()
+      anchors = resolved
+      newer = older
+    }
+    return out
   }
 
   /** Alineación de la versión `i` con la siguiente (o con el presente). */

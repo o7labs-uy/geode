@@ -18,7 +18,7 @@ export interface LoadResult {
 
 /**
  * Recolecta los plugins externos HABILITADOS: pide la fuente al main y devuelve
- * `{ pluginId, source }` por cada uno, SIN evaluarla (el iframe lo hará). Un
+ * `{ pluginId, source, manifest }` por cada uno, SIN evaluarla (el iframe lo hará). Un
  * plugin cuya fuente falle no tumba a los demás: se acumula en `errors`.
  */
 export async function loadExternalPlugins(): Promise<LoadResult> {
@@ -31,7 +31,7 @@ export async function loadExternalPlugins(): Promise<LoadResult> {
     const id = p.manifest.id
     try {
       const source = await window.geode.plugins.readSource(id)
-      entries.push({ pluginId: id, source })
+      entries.push({ pluginId: id, source, manifest: p.manifest })
     } catch (e) {
       errors.push({ id, message: (e as Error).message })
       console.error(`[plugins] no se pudo leer la fuente de "${id}":`, e)

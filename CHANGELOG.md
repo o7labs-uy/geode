@@ -4,6 +4,24 @@ Todos los cambios relevantes de Geode se documentan en este archivo.
 
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [Sin publicar]
+
+### Agregado
+- **Recuperar un párrafo borrado**: una marca en el margen muestra lo que había ahí y lo trae de vuelta en su lugar, sin tocar el resto.
+- **Borrador**: probá otra versión de una nota sin tocar la original, mirá qué cambia y pasá todo o sólo las partes que elijas.
+- **Elegir entre dos versiones**: si una nota cambió en dos lugares a la vez, se ven lado a lado y elegís parte por parte.
+- **Vistas en tabla**: las notas de una carpeta o de una búsqueda en filas, con sus propiedades y tareas como columnas. Quedan guardadas en la barra lateral.
+- **Mapa de enlaces**: el cuaderno entero dibujado, con lo que se conecta con cada nota.
+- **Buscar por tema**: encuentra notas aunque no recuerdes las palabras. Es opcional y corre en tu computadora: la primera vez descarga el modelo (135 MB) y después no usa internet.
+- **Plugins para instalar con un clic**: Calendario, Meta diaria, Citas y Barras de progreso, en Ajustes → Plugins.
+- **Permisos de los plugins**: antes de instalar uno se ve qué puede hacer, y no puede hacer otra cosa. Los hechos para versiones anteriores siguen andando, con un aviso.
+
+### Cambiado
+- Activar, desactivar o quitar un plugin se aplica en el momento, sin reiniciar.
+
+### Corregido
+- Los paneles de los plugins instalados se abrían vacíos.
+
 ## [2.0.0] - 2026-12-30
 
 Geode pasa de Electron a **Tauri y Rust**. Es la misma app y los mismos cuadernos, y suma la transcripción de llamadas. La versión Electron queda discontinuada, en la rama `electron`.

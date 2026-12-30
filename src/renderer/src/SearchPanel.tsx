@@ -2,16 +2,18 @@ import { t } from '@shared/i18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { JSX } from 'react'
 import { FileText, Loader2, Search, X } from 'lucide-react'
-import type { SearchResult } from '@shared/ipc'
+import type { MeaningHit, SearchResult } from '@shared/ipc'
+import { useMeaning } from './Meaning'
 import { dirName, displayName } from '@shared/links'
+import { parseQuery } from '@shared/query'
 
 export interface SearchPanelProps {
   /** Cambia para re-enfocar el input (al reabrir con Ctrl+Shift+F). */
   focusNonce: number
   /** Durante el viaje en el tiempo la búsqueda se deshabilita (busca en el presente). */
   disabled: boolean
-  /** Abre una nota y, si viene, selecciona la coincidencia. */
-  onOpen: (path: string, at?: { line: number; col: number; length: number }) => void
+  /** Abre una nota y, si viene, selecciona la coincidencia. `beside`: en el panel de al lado. */
+  onOpen: (path: string, at?: { line: number; col: number; length: number }, beside?: boolean) => void
   onClose: () => void
   /** Consulta a cargar desde afuera (p. ej. click en un #tag); cambia el nonce para reaplicar. */
   seed?: { text: string; nonce: number } | null
@@ -27,6 +29,11 @@ const DEBOUNCE_MS = 220
 export function SearchPanel({ focusNonce, disabled, onOpen, onClose, seed }: SearchPanelProps): JSX.Element {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<SearchResult[] | null>(null)
+  /** Notas que hablan de lo buscado aunque no usen esas palabras. */
+  const [hits, setHits] = useState<MeaningHit[]>([])
+  const meaning = useMeaning()
+  /** Al terminar de leer las notas, lo que ya estaba escrito se busca de nuevo. */
+  const topicsReady = meaning?.phase === 'ready'
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -67,6 +74,7 @@ export function SearchPanel({ focusNonce, disabled, onOpen, onClose, seed }: Sea
     const q = query.trim()
     if (!q || disabled) {
       setResults(null)
+      setHits([])
       setLoading(false)
       return
     }
@@ -77,7 +85,13 @@ export function SearchPanel({ focusNonce, disabled, onOpen, onClose, seed }: Sea
         const res = await window.geode.vault.search(q)
         if (seq !== seqRef.current) return // llegó una consulta más nueva
         setResults(res)
+        setHits([])
         setError(null)
+        // Las palabras exactas van primero y sin esperar; el tema llega después.
+        const { text, filters } = parseQuery(q)
+        const byTopic = text && filters.length === 0 ? await window.geode.meaning.search(text).catch(() => []) : []
+        if (seq !== seqRef.current) return
+        setHits(byTopic.filter((h) => !res.some((r) => r.path === h.path)))
       } catch (e) {
         if (seq !== seqRef.current) return
         setError(e instanceof Error ? e.message : t('No se pudo buscar'))
@@ -86,12 +100,24 @@ export function SearchPanel({ focusNonce, disabled, onOpen, onClose, seed }: Sea
       }
     }, DEBOUNCE_MS)
     return () => window.clearTimeout(id)
-  }, [query, disabled])
+  }, [query, disabled, topicsReady])
 
+  const related = hits.filter((h) => !dismissed.has(h.path))
   const total = visible?.reduce((n, r) => n + r.matches.length, 0) ?? 0
 
   return (
-    <div className="search-panel">
+    <div
+      className="search-panel"
+      onKeyDown={(e) => {
+        if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+        const stops = [inputRef.current, ...e.currentTarget.querySelectorAll<HTMLElement>('.search-file-head, .search-match')]
+        const at = stops.indexOf(document.activeElement as HTMLElement & HTMLInputElement)
+        const next = stops[at + (e.key === 'ArrowDown' ? 1 : -1)]
+        if (at < 0 || !next) return
+        e.preventDefault()
+        next.focus()
+      }}
+    >
       <div className="search-input">
         <Search size={14} />
         <input
@@ -106,9 +132,10 @@ export function SearchPanel({ focusNonce, disabled, onOpen, onClose, seed }: Sea
               e.preventDefault()
               if (query) setQuery('')
               else onClose()
-            } else if (e.key === 'Enter' && visible && visible[0]) {
-              const r = visible[0]
-              onOpen(r.path, r.matches[0])
+            } else if (e.key === 'Enter' && visible?.[0]) {
+              onOpen(visible[0].path, visible[0].matches[0], e.ctrlKey || e.metaKey)
+            } else if (e.key === 'Enter' && related[0]) {
+              onOpen(related[0].path, spot(related[0]), e.ctrlKey || e.metaKey)
             }
           }}
         />
@@ -139,7 +166,9 @@ export function SearchPanel({ focusNonce, disabled, onOpen, onClose, seed }: Sea
         <div className="search-summary">
           <span>
             {visible.length === 0
-              ? t('Sin resultados')
+              ? related.length > 0
+                ? t('Ninguna nota dice «{query}». Las más cercanas por tema:', { query: query.trim() })
+                : t('Sin resultados')
               : total === 1
                 ? visible.length === 1
                   ? t('{total} coincidencia en {notes} nota', { total, notes: visible.length })
@@ -161,7 +190,7 @@ export function SearchPanel({ focusNonce, disabled, onOpen, onClose, seed }: Sea
           {visible.map((r) => (
             <li key={r.path} className="search-file">
               <div className="search-row">
-                <button className="search-file-head" title={r.path} onClick={() => onOpen(r.path, r.matches[0])}>
+                <button className="search-file-head" title={r.path} onClick={(e) => onOpen(r.path, r.matches[0], e.ctrlKey || e.metaKey)}>
                   <FileText size={13} />
                   <span className="search-file-name">{displayName(r.path)}</span>
                   {dirName(r.path) && <span className="search-file-dir">{dirName(r.path)}</span>}
@@ -180,7 +209,7 @@ export function SearchPanel({ focusNonce, disabled, onOpen, onClose, seed }: Sea
                 <ul className="search-matches">
                   {r.matches.map((m) => (
                     <li key={`${m.line}:${m.col}`} className="search-row">
-                      <button className="search-match" onClick={() => onOpen(r.path, m)}>
+                      <button className="search-match" onClick={(e) => onOpen(r.path, m, e.ctrlKey || e.metaKey)}>
                         <span>{m.before}</span>
                         <mark>{m.text}</mark>
                         <span>{m.after}</span>
@@ -201,6 +230,46 @@ export function SearchPanel({ focusNonce, disabled, onOpen, onClose, seed }: Sea
           ))}
         </ul>
       )}
+
+      {visible && related.length > 0 && (
+        <>
+          {visible.length > 0 && <div className="search-summary"><span>{t('Cercanas por tema')}</span></div>}
+          <ul className="search-results">
+            {related.map((h) => (
+              <li key={h.path} className="search-file">
+                <div className="search-row">
+                  <button className="search-file-head" title={h.path} onClick={(e) => onOpen(h.path, spot(h), e.ctrlKey || e.metaKey)}>
+                    <FileText size={13} />
+                    <span className="search-file-name">{displayName(h.path)}</span>
+                    {dirName(h.path) && <span className="search-file-dir">{dirName(h.path)}</span>}
+                  </button>
+                  <button
+                    className="icon-btn search-dismiss"
+                    title={t('Descartar esta nota de los resultados')}
+                    aria-label={t('Descartar {name} de los resultados', { name: displayName(h.path) })}
+                    onClick={() => dismiss(h.path)}
+                  >
+                    <X size={12} />
+                  </button>
+                </div>
+                <p className="search-topic">{h.text}</p>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {visible && meaning && !meaning.enabled && (
+        <div className="search-hint">
+          <p>{t('¿No recordás las palabras? Geode puede leer tus notas y encontrarlas por tema, sin que salgan de esta computadora.')}</p>
+          <button onClick={() => void window.geode.meaning.set({ enabled: true })}>{t('Activar (descarga 135 MB)')}</button>
+        </div>
+      )}
     </div>
   )
+}
+
+/** Dónde pararse al abrir una nota encontrada por tema. */
+function spot(h: MeaningHit): { line: number; col: number; length: number } {
+  return { line: h.line, col: 0, length: h.length }
 }

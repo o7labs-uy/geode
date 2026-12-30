@@ -8,7 +8,12 @@ import type {
   PluginEntry
 } from './types'
 import { createPluginIframe } from './iframeHost'
+import { missingPermission } from '@shared/pluginPermissions'
+import type { PluginManifest } from '@shared/ipc'
 import { t } from '@shared/i18n'
+
+/** Tope de lo que un plugin puede recordar entre sesiones. */
+const MAX_STORAGE = 100_000
 
 /**
  * ── Puente async del PluginContext para plugins EXTERNOS (Fase 11 → Fase 12) ──
@@ -38,7 +43,8 @@ import { t } from '@shared/i18n'
 export function attachHostBridge(
   host: PluginHost,
   port: MessagePort,
-  getIframe: () => HTMLIFrameElement | null
+  getIframe: () => HTMLIFrameElement | null,
+  manifest: PluginManifest
 ): Disposable {
   // Suscripciones a eventos abiertas por el plugin, indexadas por su `sub`.
   const subs = new Map<number, Disposable>()
@@ -59,7 +65,17 @@ export function attachHostBridge(
   // los métodos de esta allowlist se ejecutan; cualquier otro lanza y se
   // convierte en un `error` de respuesta.
   const route = async (method: string, args: unknown[]): Promise<unknown> => {
+    const missing = missingPermission(manifest, method, args)
+    if (missing) throw new Error(`falta el permiso "${missing}" en plugin.json para usar ${method}`)
     switch (method) {
+      case 'storage.get':
+        return JSON.parse(localStorage.getItem(`geode.plugin.${manifest.id}`) ?? 'null')
+      case 'storage.set': {
+        const text = JSON.stringify(args[0] ?? null)
+        if (text.length > MAX_STORAGE) throw new Error('storage.set: el dato es demasiado grande')
+        localStorage.setItem(`geode.plugin.${manifest.id}`, text)
+        return undefined
+      }
       case 'activeNote':
         return host.activeNote()
       case 'vault.readNote':
@@ -284,7 +300,7 @@ export function activateExternalViaBridge(
     // Se le pasa un getter perezoso: el iframe se crea justo abajo y, para cuando
     // el plugin llame `panels.register` (tras el init/load), ya estará asignado.
     let frameEl: HTMLIFrameElement | null = null
-    const hostSide = attachHostBridge(host, ch.port2, () => frameEl)
+    const hostSide = attachHostBridge(host, ch.port2, () => frameEl, entry.manifest)
     try {
       const frame = createPluginIframe(
         entry.pluginId,

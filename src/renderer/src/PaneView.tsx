@@ -22,6 +22,7 @@ export interface PaneViewProps {
   onNoteChange: (paneId: string, path: string, content: string) => void
   onSaved: (paneId: string) => void
   onBeforeRewind: () => Promise<void>
+  onRemoveCopy: (path: string) => Promise<void>
   historyKey: string | null
   onRequestAi: (paneId: string) => void
   registerHandle: (paneId: string, handle: PaneHandle | null) => void
@@ -36,6 +37,7 @@ export interface PaneViewProps {
   onOpenTag: (tag: string) => void
   useWikilinks: boolean
   inbox: InboxHost | null
+  renderSpecial: (path: string, paneId: string) => JSX.Element | null
 }
 
 /** Renderiza el árbol de paneles recursivamente: hojas = editores, splits =
@@ -62,6 +64,7 @@ export function PaneView(props: PaneViewProps): JSX.Element {
         onNoteChange={props.onNoteChange}
         onSaved={props.onSaved}
         onBeforeRewind={props.onBeforeRewind}
+        onRemoveCopy={props.onRemoveCopy}
         historyKey={props.historyKey}
         onRequestAi={props.onRequestAi}
         registerHandle={props.registerHandle}
@@ -73,6 +76,7 @@ export function PaneView(props: PaneViewProps): JSX.Element {
         onOpenTag={props.onOpenTag}
         useWikilinks={props.useWikilinks}
         inbox={props.inbox}
+        renderSpecial={props.renderSpecial}
       />
     )
   }

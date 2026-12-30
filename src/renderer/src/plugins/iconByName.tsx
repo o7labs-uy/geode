@@ -1,5 +1,5 @@
 import type { ComponentType, JSX } from 'react'
-import { Puzzle, List, Star, Info, FileText, Tag, Bell, Bookmark } from 'lucide-react'
+import { Puzzle, List, Star, Info, FileText, Tag, Bell, Bookmark, Calendar, Target, Quote } from 'lucide-react'
 
 /**
  * ── Íconos Lucide por NOMBRE (Fase 12 / UI-01) ───────────────────────────────
@@ -19,7 +19,10 @@ const ICONS: Record<string, ComponentType<{ size?: number }>> = {
   FileText,
   Tag,
   Bell,
-  Bookmark
+  Bookmark,
+  Calendar,
+  Target,
+  Quote
 }
 
 /** Devuelve el ícono Lucide para `name` (allowlist acotada) o null si no existe. */
