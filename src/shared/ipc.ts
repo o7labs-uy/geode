@@ -118,6 +118,12 @@ export const IPC = {
   aiSessionRestore: 'geode:ai-session-restore',
   aiSessionsCloudGet: 'geode:ai-sessions-cloud-get',
   aiSessionsCloudSet: 'geode:ai-sessions-cloud-set',
+  asrStatus: 'geode:asr-status',
+  asrSetEngine: 'geode:asr-set-engine',
+  asrDownload: 'geode:asr-download',
+  asrCancel: 'geode:asr-cancel',
+  asrRemove: 'geode:asr-remove',
+  asrChanged: 'geode:asr-changed',
   dictationCommand: 'geode:dictation-command',
   dictationStatus: 'geode:dictation-status',
   dictationGetShortcut: 'geode:dictation-get-shortcut',
@@ -629,6 +635,35 @@ export interface AiConfig {
   hasKey: boolean
 }
 
+/** Con qué se transcriben los dictados y las llamadas. */
+export type AsrEngine = 'local' | 'openrouter'
+
+export interface AsrStatus {
+  engine: AsrEngine
+  /** Si el motor elegido ya puede transcribir (modelo descargado o clave guardada). */
+  ready: boolean
+  /** El modelo local, sea o no el elegido. */
+  state: 'missing' | 'downloading' | 'installing' | 'ready'
+  /** Avance de la descarga, de 0 a 100. */
+  percent: number
+  /** Por qué falló la última descarga, ya escrito para la persona. */
+  error: string | null
+  /** Cuánto pesa la descarga. */
+  megabytes: number
+}
+
+/** Transcripción de voz. Todas devuelven el estado actualizado. */
+export interface AsrApi {
+  status(): Promise<AsrStatus>
+  setEngine(engine: AsrEngine): Promise<AsrStatus>
+  /** Empieza a bajar el modelo; el avance llega por `onChange`. */
+  download(): Promise<AsrStatus>
+  cancel(): Promise<AsrStatus>
+  /** Borra el modelo del disco. */
+  remove(): Promise<AsrStatus>
+  onChange(cb: (status: AsrStatus) => void): () => void
+}
+
 /**
  * Versión con nombre: título humano (primera línea del mensaje) + descripción
  * (cuerpo). La IA los genera discriminados a partir del diff de notas .md.
@@ -813,7 +848,7 @@ export interface AiApi {
   usage(): Promise<AiUsage | null>
   /** Fija el modelo del dictado (null = elegir uno automáticamente). */
   setDictationModel(model: string | null): Promise<AiConfig>
-  /** Transcribe audio WAV (base64) a texto con OpenRouter. '' si no hubo voz. */
+  /** Transcribe audio WAV (base64) a texto, en esta computadora o con OpenRouter (ver AsrApi). '' si no hubo voz. */
   transcribe(wavBase64: string): Promise<string>
   /** Elige el motor de IA (OpenRouter o un CLI con suscripción). */
   setEngine(engine: AiEngine): Promise<AiConfig>
@@ -1053,6 +1088,7 @@ export interface GeodeApi {
   advanced: AdvancedApi
   mcp: McpApi
   plugins: PluginsApi
+  asr: AsrApi
   dictation: DictationApi
   shortcuts: ShortcutsApi
   spell: SpellApi

@@ -7,6 +7,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 ## [Sin publicar]
 
 ### Agregado
+- **Dictar y transcribir llamadas gratis, sin cuenta ni clave**: ahora se transcribe en tu computadora, también sin internet, y el audio no sale de tu equipo. En Ajustes → Inteligencia artificial, «Descargar» baja el modelo una sola vez (488 MB). OpenRouter queda como alternativa. Si ya tenías tu clave cargada, se sigue usando hasta que descargues el modelo.
 - **Conversaciones con el agente que no se pierden**: cada una queda guardada en el cuaderno (`.geode/sesiones`). Al abrir Geode sigue la última; con «+» empezás otra y con el reloj volvés a cualquiera anterior. Eliminar se puede deshacer.
 - **El agente recuerda**: puede buscar y releer las conversaciones anteriores de ese cuaderno.
 - **Elegir si las conversaciones van a GitHub**: en Ajustes → Respaldo en la nube, por cuaderno y por computadora. Apagado de fábrica. Van en una rama aparte (`geode-sesiones`), sin mezclarse con las versiones de las notas.

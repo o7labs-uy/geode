@@ -23,6 +23,7 @@ import { SessionsBackup } from './SessionsBackup'
 import { McpSettings } from './McpSettings'
 import { ShortcutsSettings } from './ShortcutsSettings'
 import { labelOf, useShortcuts } from './shortcuts'
+import { TranscriptionSettings } from './TranscriptionSettings'
 import { UpdateSettings } from './UpdateSettings'
 
 interface SettingsModalProps {
@@ -608,7 +609,7 @@ export function SettingsModal({ initialSection = 'ai', onClose, onConfigChange }
                 <h3 className="settings-subtitle"><Mic size={15} /> {t('Dictado por voz')}</h3>
                 <p className="modal-sub">
                   {dictationShortcut ? (
-                    tx('Apretá {key} desde cualquier lugar para empezar a dictar, y otra vez para terminar. Si Geode está al frente, el texto va donde está el cursor; si no, se agrega a tu nota de hoy. Usa tu clave de OpenRouter (cuesta centavos por minuto). El atajo se cambia en {link}.', {
+                    tx('Apretá {key} desde cualquier lugar para empezar a dictar, y otra vez para terminar. Si Geode está al frente, el texto va donde está el cursor; si no, se agrega a tu nota de hoy. El atajo se cambia en {link}.', {
                       key: <kbd>{dictationShortcut}</kbd>,
                       link: <button className="link-btn" onClick={() => setSection('shortcuts')}>{t('Atajos')}</button>
                     })
@@ -618,38 +619,39 @@ export function SettingsModal({ initialSection = 'ai', onClose, onConfigChange }
                     })
                   )}
                 </p>
-                {engine !== 'openrouter' && (
-                  <>
-                    <p className="hint">
-                      {cliSpec
-                        ? t('{program} no entiende audio, así que el dictado sigue usando OpenRouter.', { program: cliSpec.program })
-                        : t('Ese motor no entiende audio, así que el dictado sigue usando OpenRouter.')}
-                    </p>
-                    <label className="field-label">{t('API key de OpenRouter (para dictar)')}</label>
-                    {keyField}
-                  </>
-                )}
-                <label className="field-label" htmlFor="dictation-model">{t('Modelo para transcribir')}</label>
-                <select
-                  id="dictation-model"
-                  className="text-input"
-                  disabled={!config?.hasKey}
-                  value={config?.dictationModel ?? ''}
-                  onChange={async (e) => {
-                    const next = await window.geode.ai.setDictationModel(e.target.value || null)
-                    setConfig(next)
-                    onConfigChange(next)
-                  }}
-                >
-                  <option value="">{t('Automático (recomendado)')}</option>
-                  {models
-                    .filter((m) => m.audioInput || m.id === config?.dictationModel)
-                    .map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.name} — in {perMillion(m.promptPrice)}
-                      </option>
-                    ))}
-                </select>
+                <TranscriptionSettings
+                  openRouter={
+                    <>
+                      {engine !== 'openrouter' && (
+                        <>
+                          <label className="field-label">{t('API key de OpenRouter')}</label>
+                          {keyField}
+                        </>
+                      )}
+                      <label className="field-label" htmlFor="dictation-model">{t('Modelo para transcribir')}</label>
+                      <select
+                        id="dictation-model"
+                        className="text-input"
+                        disabled={!config?.hasKey}
+                        value={config?.dictationModel ?? ''}
+                        onChange={async (e) => {
+                          const next = await window.geode.ai.setDictationModel(e.target.value || null)
+                          setConfig(next)
+                          onConfigChange(next)
+                        }}
+                      >
+                        <option value="">{t('Automático (recomendado)')}</option>
+                        {models
+                          .filter((m) => m.audioInput || m.id === config?.dictationModel)
+                          .map((m) => (
+                            <option key={m.id} value={m.id}>
+                              {m.name} — in {perMillion(m.promptPrice)}
+                            </option>
+                          ))}
+                      </select>
+                    </>
+                  }
+                />
               </section>
             )}
 

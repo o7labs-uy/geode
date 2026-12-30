@@ -7,7 +7,7 @@ pub mod edge;
 mod store;
 mod stt;
 
-use crate::{core, inbox};
+use crate::{asr, core, inbox};
 use audio::{AppAudio, Source};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -111,8 +111,10 @@ fn stt_key() -> Option<String> {
 
 fn start_session(app: &AppHandle, name: String, source: Option<Source>, auto: bool) -> anyhow::Result<()> {
     let eco = app.state::<Eco>();
-    let key = stt_key()
-        .ok_or_else(|| anyhow::anyhow!("Falta la API key de OpenRouter. Cargala en Ajustes."))?;
+    let local = asr::engine() == asr::Engine::Local;
+    anyhow::ensure!(!local || asr::status()["ready"] == true, "Falta descargar la transcripción. Se hace una sola vez, en Ajustes.");
+    let key = if local { None } else { stt_key() };
+    anyhow::ensure!(local || key.is_some(), "Falta la API key de OpenRouter. Cargala en Ajustes.");
     let settings = eco.settings.lock().unwrap().clone();
     let mic = settings.capture_mic || source.is_none();
     let active = Active {
@@ -149,21 +151,41 @@ fn start_session(app: &AppHandle, name: String, source: Option<Source>, auto: bo
         let (url, key, config) = (url.clone(), key.clone(), config.clone());
         tasks.spawn_on(
             async move {
-                let dir = app.state::<Eco>().sessions();
-                let result = stt::run(url, key, config, rx, |event| match event {
-                    stt::Event::Interim(text) => {
+                let interim = {
+                    let app = app.clone();
+                    move |text: &str| {
                         let _ = app.emit("interim", json!({"id": id, "me": me, "text": text}));
                     }
-                    stt::Event::Final { at, text } => {
+                };
+                let segment = {
+                    let (app, dir) = (app.clone(), app.state::<Eco>().sessions());
+                    move |at, text| {
                         let entry = Entry::Segment { at, me, text };
                         if let Err(e) = store::append(&dir, id, &entry) {
                             notify_error(&app, format!("No se pudo guardar la transcripción: {e}"));
                         }
                         let _ = app.emit("segment", json!({"id": id, "entry": entry}));
                     }
-                    stt::Event::Warning(w) => notify_error(&app, w),
-                })
-                .await;
+                };
+                let result = match key {
+                    Some(key) => {
+                        stt::run(url, key, config, rx, |event| match event {
+                            stt::Event::Interim(text) => interim(&text),
+                            stt::Event::Final { at, text } => segment(at, text),
+                            stt::Event::Warning(w) => notify_error(&app, w),
+                        })
+                        .await
+                    }
+                    None => {
+                        let listen = move || {
+                            asr::listen(rx, |event| match event {
+                                asr::Live::Speaking(yes) => interim(if yes { "…" } else { "" }),
+                                asr::Live::Phrase { at, text } => segment(at, text),
+                            })
+                        };
+                        tokio::task::spawn_blocking(listen).await.map_err(Into::into).flatten()
+                    }
+                };
                 if let Err(e) = result {
                     notify_error(&app, e);
                     stop.store(true, Relaxed);
@@ -282,6 +304,7 @@ pub fn get_state(eco: State<Eco>) -> Value {
         "folder": eco.folder(),
         "vault": core::vault().ok().map(|v| v.name()),
         "has_key": stt_key().is_some(),
+        "asr": asr::status(),
         "version": env!("CARGO_PKG_VERSION"),
     })
 }
@@ -444,6 +467,15 @@ pub fn set_zone(eco: State<Eco>, zone: edge::Zone) {
 #[tauri::command]
 pub fn set_key(app: AppHandle, key: String) -> Res {
     crate::settings::set_secret(crate::settings::Secret::OpenRouter, &key).map_err(text)?;
+    changed(&app);
+    Ok(())
+}
+
+/// Elegir con qué se transcribe y bajar o quitar el modelo local.
+#[tauri::command]
+pub async fn asr(app: AppHandle, action: String, value: Option<String>) -> Res {
+    let work = move || crate::ipc::asr_call(&action, value.as_deref());
+    tauri::async_runtime::spawn_blocking(work).await.map_err(text)?.map_err(text)?;
     changed(&app);
     Ok(())
 }

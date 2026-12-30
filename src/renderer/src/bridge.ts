@@ -169,6 +169,18 @@ const api: GeodeApi = {
     get: () => ipcRenderer.invoke(IPC.advancedGet),
     set: (enabled) => ipcRenderer.invoke(IPC.advancedSet, enabled)
   },
+  asr: {
+    status: () => ipcRenderer.invoke(IPC.asrStatus),
+    setEngine: (engine) => ipcRenderer.invoke(IPC.asrSetEngine, engine),
+    download: () => ipcRenderer.invoke(IPC.asrDownload),
+    cancel: () => ipcRenderer.invoke(IPC.asrCancel),
+    remove: () => ipcRenderer.invoke(IPC.asrRemove),
+    onChange: (cb) => {
+      const handler = (_e: null, status: Parameters<typeof cb>[0]): void => cb(status)
+      ipcRenderer.on(IPC.asrChanged, handler)
+      return () => ipcRenderer.removeListener(IPC.asrChanged, handler)
+    }
+  },
   dictation: {
     onCommand: (cb) => {
       const handler = (_e: null, cmd: Parameters<typeof cb>[0]): void => cb(cmd)

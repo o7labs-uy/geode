@@ -92,7 +92,7 @@ Geode es una app de escritorio para tomar notas en **Markdown**, en archivos com
 - **Plugins** de la comunidad, **aislados** del resto de la app.
 - **Agente sobre tus notas**: preguntá en lenguaje natural ("¿a cuánto quedó el precio?") y responde citando las notas, o pedile cambios. Cada cambio es una versión que podés deshacer.
 - **Memoria para IA**: conectá Claude, Cursor u otro asistente por **MCP** y usá tu bóveda como su memoria. Cada cambio de la IA queda versionado y se puede deshacer ([más](docs/MCP.md)).
-- **Transcribir llamadas**: una barra en el borde de la pantalla escucha una llamada, una app, el equipo o el micrófono y transcribe en vivo (Windows, con tu clave de OpenRouter). La transcripción queda en la bandeja de tu cuaderno.
+- **Transcribir llamadas**: una barra en el borde de la pantalla escucha una llamada, una app, el equipo o el micrófono y transcribe en vivo, en tu computadora y sin clave (Windows). La transcripción queda en la bandeja de tu cuaderno.
 - **Nota rápida** desde la bandeja del sistema, sin abrir la ventana.
 - **Tema claro y oscuro**, interfaz en **español e inglés**.
 - **Fórmulas LaTeX** (`$…$`, `$$…$$`) con KaTeX incluido, con botones en la barra de formato; **notas al pie**, **favoritas** y **exportar a PDF**.
@@ -215,7 +215,7 @@ Geode puede usar IA para buscar y trabajar sobre tus notas (el agente), describi
 
 El agente lee las notas que necesita para cada pedido y se las manda al motor elegido. Con OpenRouter, cada pedido puede hacer varias llamadas al modelo.
 
-El dictado por voz necesita OpenRouter, porque esos programas no entienden audio.
+El dictado y la transcripción de llamadas no usan esa IA: se hacen **en tu computadora**, gratis y sin clave, con un modelo que se descarga una vez (488 MB; [Parakeet v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) de NVIDIA, CC BY 4.0, con [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)). En una computadora lenta se puede usar OpenRouter.
 
 ## Plugins
 

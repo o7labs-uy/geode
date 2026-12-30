@@ -51,16 +51,11 @@ export const merged: Record<string, string> = {
   'Probando…': 'Testing…',
   'Probar conexión': 'Test connection',
   'Volver a buscar programas instalados': 'Look for installed programs again',
-  'Apretá {key} desde cualquier lugar para empezar a dictar, y otra vez para terminar. Si Geode está al frente, el texto va donde está el cursor; si no, se agrega a tu nota de hoy. Usa tu clave de OpenRouter (cuesta centavos por minuto). El atajo se cambia en {link}.':
-    'Press {key} from anywhere to start dictating, and again to finish. If Geode is in front, the text goes where the cursor is; otherwise it’s added to today’s note. It uses your OpenRouter key (it costs cents per minute). You can change the shortcut in {link}.',
+  'Apretá {key} desde cualquier lugar para empezar a dictar, y otra vez para terminar. Si Geode está al frente, el texto va donde está el cursor; si no, se agrega a tu nota de hoy. El atajo se cambia en {link}.':
+    'Press {key} from anywhere to start dictating, and again to finish. If Geode is in front, the text goes where the cursor is; otherwise it’s added to today’s note. You can change the shortcut in {link}.',
   'El atajo global no se pudo registrar (puede que otra app lo use). Elegí otra combinación en {link}, o dictá desde la paleta de comandos: «Dictar».':
     'The global shortcut couldn’t be registered (another app may be using it). Choose another combination in {link}, or dictate from the command palette: “Dictate”.',
   'Ajustes → Atajos': 'Settings → Shortcuts',
-  '{program} no entiende audio, así que el dictado sigue usando OpenRouter.':
-    '{program} doesn’t understand audio, so dictation still uses OpenRouter.',
-  'Ese motor no entiende audio, así que el dictado sigue usando OpenRouter.':
-    'That engine doesn’t understand audio, so dictation still uses OpenRouter.',
-  'API key de OpenRouter (para dictar)': 'OpenRouter API key (for dictation)',
   Copiado: 'Copied',
   'Copiar comando': 'Copy command',
   'No se pudo guardar el modelo': "Couldn't save the model",

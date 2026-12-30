@@ -36,6 +36,7 @@ Ventana (src/renderer)                      Rust (src-tauri/src)
 | `ai.rs`, `ai_cli.rs`, `agent.rs`, `mcp.rs` | OpenRouter o el programa de tu suscripción, el agente y la [memoria para IA](MCP.md) |
 | `inbox.rs`, `spell.rs`, `dictation.rs`, `plugins.rs` | Bandeja, corrector, dictado y [plugins](PLUGINS-ARQUITECTURA.md) |
 | `eco/` | La barra que escucha y transcribe |
+| `asr.rs` | Transcripción local para el dictado y la barra: descarga del modelo, detector de voz y reconocimiento. El motor (sherpa-onnx) se enlaza estático; por eso `.cargo/config.toml` pide el runtime de C estático en Windows |
 | `updates.rs` | Actualizaciones |
 | `settings.rs` | `settings.json`, y las claves en el almacén de credenciales del sistema |
 
