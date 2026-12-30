@@ -194,9 +194,23 @@ pub fn relative(root: &Path, abs: &Path) -> String {
     rel.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/")
 }
 
+/// Si dos rutas son el mismo archivo aunque cambien las mayúsculas.
 pub fn same_path(a: &Path, b: &Path) -> bool {
     let (a, b) = (normalize(a), normalize(b));
-    a == b || (cfg!(windows) && a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase())
+    a == b || (a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase() && same_file(&a, &b))
+}
+
+#[cfg(windows)]
+fn same_file(_: &Path, _: &Path) -> bool {
+    true
+}
+
+/// En Mac depende del disco: algunos distinguen mayúsculas y ahí son dos notas distintas.
+#[cfg(unix)]
+fn same_file(a: &Path, b: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let id = |p: &Path| std::fs::metadata(p).ok().map(|m| (m.dev(), m.ino()));
+    id(a).is_some_and(|x| Some(x) == id(b))
 }
 
 // ── Nombres ─────────────────────────────────────────────────────────────────
