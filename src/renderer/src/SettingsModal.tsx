@@ -345,7 +345,7 @@ export function SettingsModal({ initialSection = 'ai', onClose, onShowTour, onAs
               <section className="settings-section">
                 <h2><HelpCircle size={18} /> {t('Ayuda')}</h2>
                 <p className="modal-sub">
-                  {t('La ayuda de Geode es el agente: preguntale cómo se hace algo y te explica los pasos. Está en el icono del robot, a la izquierda, o con {key}.', { key: labelOf('agent', shortcuts.bindings) })}
+                  {t('La ayuda de Geode es el agente: preguntale cómo se hace algo y te explica los pasos. Está en el icono del robot, arriba a la derecha, o con {key}.', { key: labelOf('agent', shortcuts.bindings) })}
                 </p>
                 <div className="help-actions">
                   <button className="primary" onClick={() => onAskAgent()}><Bot size={14} /> {t('Preguntarle al agente')}</button>

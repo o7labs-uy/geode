@@ -29,8 +29,8 @@ export const agent: Record<string, string> = {
   '¿Cómo recupero algo que borré?': 'How do I get back something I deleted?',
   '¿Cómo respaldo mis notas en la nube?': 'How do I back up my notes to the cloud?',
   '¿Cómo funciona la bandeja?': 'How does the inbox work?',
-  'La ayuda de Geode es el agente: preguntale cómo se hace algo y te explica los pasos. Está en el icono del robot, a la izquierda, o con {key}.':
-    'Geode’s help is the agent: ask it how to do something and it walks you through it. It’s the robot icon on the left, or press {key}.',
+  'La ayuda de Geode es el agente: preguntale cómo se hace algo y te explica los pasos. Está en el icono del robot, arriba a la derecha, o con {key}.':
+    'Geode’s help is the agent: ask it how to do something and it walks you through it. It’s the robot icon at the top right, or press {key}.',
   Tour: 'Tour',
   'Un recorrido corto por las partes de la ventana.': 'A short tour of the parts of the window.',
   'Cada cambio queda en la línea de tiempo: siempre podés volver atrás.':

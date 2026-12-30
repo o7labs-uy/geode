@@ -431,7 +431,7 @@ async function refresh() {
   if (before?.id !== state.active?.id) {
     stopping = false;
     interim[true] = interim[false] = "";
-    // Si falló, el error ya está a la vista. Escondida no molesta: la línea vuelve a gris.
+    // Si falló, el error ya está a la vista. Escondida no molesta: la línea vuelve al violeta apagado.
     if (before && opened && !$("toast").classList.contains("warn")) {
       toast(session(before.id) ? `Guardada en ${baseName(state.folder)}` : "No se dijo nada, no se guardó", 2600);
     }

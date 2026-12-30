@@ -13,6 +13,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - El diálogo **Nuevo cuaderno** es más prolijo: las tres opciones van en un solo selector y ya no cambia de tamaño al pasar de una a otra. Se cierra con Escape.
 - **Diálogos y Ajustes más parejos**: los botones, campos y títulos tienen el mismo tamaño en toda la app, Cancelar mide lo mismo que la acción principal y lo que no se puede usar se ve apagado. En Ajustes, el tema y el idioma son selectores y todo lo que se prende y apaga es un interruptor. «Respaldar en la nube» muestra las dos opciones como botones. Ajustes y todos los diálogos se cierran con Escape.
 - **La ayuda la da el agente**: preguntale cómo se hace algo en Geode y te explica los pasos, con tus atajos. Ajustes → Ayuda lo cuenta y tiene el tour de la ventana, que antes era el botón de ayuda.
+- El botón del **agente** pasa arriba a la derecha, junto al de dividir el panel: abre su panel de ese lado. La barra de iconos de la izquierda queda solo para lo que cambia a la izquierda.
+- Los botones de la barra de pestañas quedan siempre a la vista, aunque haya más pestañas de las que entran.
 
 ## [2.0.0] - 2026-12-30
 

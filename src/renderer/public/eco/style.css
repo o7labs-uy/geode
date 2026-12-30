@@ -42,7 +42,7 @@ textarea { resize: vertical; flex: none; }
 #bar, .panel, #toast { border: 1px solid var(--line); border-radius: 16px; background: var(--panel); box-shadow: 0 6px 20px rgb(10 12 16 / .28); }
 
 /* ── En reposo: una línea ── */
-#edge { --gap: 3px; top: 50%; width: 4px; height: 44px; translate: 0 -50%; border-radius: 4px; background: #7b828c; opacity: .6; transition: opacity .15s; }
+#edge { --gap: 3px; top: 50%; width: 4px; height: 44px; translate: 0 -50%; border-radius: 4px; background: #8a63d2; opacity: .7; transition: opacity .15s; }
 .live #edge { height: 72px; background: #b794f6; opacity: 1; box-shadow: 0 0 0 1px #16161a; } /* el filo oscuro la separa de un fondo claro */
 .open #edge { opacity: 0; }
 
