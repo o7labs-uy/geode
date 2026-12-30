@@ -27,7 +27,7 @@ jobs:
       - run: npm test
 
   rust:
-    name: Rust y empaquetado (${{ matrix.name }})
+    name: Rust (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -52,6 +52,9 @@ jobs:
       - run: npm ci
       - run: npm run build:ui
       - run: cargo test --manifest-path src-tauri/Cargo.toml
-      # Que el instalador de cada sistema se arme, sin esperar a sacar una versión.
-      - run: npx tauri build --debug --config '{"build":{"beforeBuildCommand":""}}'
+      # Empaquetar es entrega, no integración: solo al mergear a main, nunca en un PR.
+      # Comprueba que el instalador de cada sistema se arme, sin esperar a sacar una versión.
+      - name: Empaquetado
+        if: github.event_name == 'push'
+        run: npx tauri build --debug --config '{"build":{"beforeBuildCommand":""}}'
         shell: bash

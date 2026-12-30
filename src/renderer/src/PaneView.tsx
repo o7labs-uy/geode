@@ -1,5 +1,5 @@
 import { Fragment } from 'react'
-import type { JSX, PointerEvent as ReactPointerEvent } from 'react'
+import type { JSX, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import type { Extension } from '@codemirror/state'
 import type { PaneLayout, DropZone } from './paneTree'
 import type { InboxHost } from './InboxView'
@@ -38,6 +38,8 @@ export interface PaneViewProps {
   useWikilinks: boolean
   inbox: InboxHost | null
   renderSpecial: (path: string, paneId: string) => JSX.Element | null
+  /** Botón global de la esquina superior derecha: solo lo muestra el panel que la ocupa. */
+  cornerAction?: ReactNode
 }
 
 /** Renderiza el árbol de paneles recursivamente: hojas = editores, splits =
@@ -77,6 +79,7 @@ export function PaneView(props: PaneViewProps): JSX.Element {
         useWikilinks={props.useWikilinks}
         inbox={props.inbox}
         renderSpecial={props.renderSpecial}
+        cornerAction={props.cornerAction}
       />
     )
   }
@@ -118,7 +121,11 @@ export function PaneView(props: PaneViewProps): JSX.Element {
       {node.children.map((child, i) => (
         <Fragment key={child.id}>
           <div className="psplit-slot" style={{ flexGrow: node.sizes[i], flexBasis: 0 }}>
-            <PaneView {...props} node={child} />
+            <PaneView
+              {...props}
+              node={child}
+              cornerAction={i === (dir === 'row' ? node.children.length - 1 : 0) ? props.cornerAction : undefined}
+            />
           </div>
           {i < node.children.length - 1 && (
             <div className={`psplit-resizer ${dir}`} onPointerDown={startResize(i)} />

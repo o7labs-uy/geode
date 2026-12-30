@@ -22,6 +22,7 @@ mod obsidian;
 mod plugins;
 mod protocols;
 mod search;
+mod sessions;
 mod settings;
 mod shortcuts;
 mod spell;

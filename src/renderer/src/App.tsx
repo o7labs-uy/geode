@@ -8,6 +8,7 @@ import {
   Copy,
   Save,
   GitBranch,
+  Bot,
   Pencil,
   Trash2,
   GitMerge,
@@ -2344,9 +2345,6 @@ export function App(): JSX.Element {
 
       <div className="body">
         <ActivityBar
-          onToggleAgent={() => setAgentOpen((v) => !v)}
-          agentOpen={agentOpen}
-          agentKey={labelOf('agent', shortcutBindings)}
           onOpenSettings={() => setSettingsOpen(true)}
           onShowTour={() => tour.launch()}
         />
@@ -2600,6 +2598,17 @@ export function App(): JSX.Element {
               useWikilinks={!!obsidianCfg?.useWikilinks}
               inbox={inboxHost}
               renderSpecial={renderSpecial}
+              cornerAction={
+                <button
+                  className={`icon-btn${agentOpen ? ' active' : ''}`}
+                  title={t('Preguntarle al agente ({key})', { key: labelOf('agent', shortcutBindings) })}
+                  aria-label={t('Preguntarle al agente')}
+                  aria-pressed={agentOpen}
+                  onClick={() => setAgentOpen((v) => !v)}
+                >
+                  <Bot size={14} />
+                </button>
+              }
             />
           </div>
         </main>
