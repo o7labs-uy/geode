@@ -168,8 +168,12 @@ fn kill(child: &mut Child) {
         // Con sus subprocesos: el que gasta es node, no el .cmd.
         let _ = Command::new("taskkill").args(["/pid", &pid, "/T", "/F"]).creation_flags(0x0800_0000).output();
     }
+    // Directo al sistema: el comando `kill` de algunas distribuciones lee mal un grupo («-123»)
+    // y puede mandarle la señal a todos los procesos de la persona.
     #[cfg(unix)]
-    let _ = Command::new("kill").args(["-TERM", &format!("-{}", child.id())]).status();
+    unsafe {
+        libc::killpg(child.id() as libc::pid_t, libc::SIGTERM);
+    }
     let _ = child.kill();
     let _ = child.wait();
 }
