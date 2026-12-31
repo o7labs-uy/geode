@@ -49,6 +49,13 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+      # La caché guarda las carpetas del motor de transcripción sin sus archivos, y el paquete
+      # las da por buenas: se descarga y se compila de nuevo en cada corrida.
+      - name: Motor de transcripción sin caché
+        run: |
+          rm -rf src-tauri/target/sherpa-onnx-prebuilt
+          cargo clean --manifest-path src-tauri/Cargo.toml -p sherpa-onnx-sys
+        shell: bash
       - run: npm ci
       - run: npm run build:ui
       - run: cargo test --manifest-path src-tauri/Cargo.toml
