@@ -554,6 +554,7 @@ body.resizing-col {
   display: flex;
   flex-direction: column;
 }
+.sidebar[hidden],
 .sidebar-view[hidden] { display: none; }
 .sidebar-view-body {
   flex: 1;

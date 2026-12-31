@@ -7,7 +7,7 @@ use anyhow::{Result, anyhow, bail};
 use serde_json::{Map, Value, json};
 
 /// Id, nombre, ámbito y atajo de fábrica.
-pub const SHORTCUTS: [(&str, &str, &str, &str); 15] = [
+pub const SHORTCUTS: [(&str, &str, &str, &str); 16] = [
     ("dictation", "Dictar (empezar / terminar)", "global", "CommandOrControl+Alt+Space"),
     ("saveVersion", "Guardar versión", "app", "CommandOrControl+S"),
     ("commandPalette", "Paleta de comandos", "app", "CommandOrControl+P"),
@@ -18,6 +18,7 @@ pub const SHORTCUTS: [(&str, &str, &str, &str); 15] = [
     ("agent", "Preguntarle al agente", "app", "CommandOrControl+Shift+A"),
     ("dailyNote", "Abrir la nota de hoy", "app", "CommandOrControl+Shift+D"),
     ("splitRight", "Dividir editor a la derecha", "app", "CommandOrControl+\\"),
+    ("toggleSidebar", "Mostrar u ocultar la barra lateral", "app", "CommandOrControl+Shift+B"),
     ("aiPrompt", "Pedirle a la IA", "editor", "CommandOrControl+K"),
     ("bold", "Negrita", "editor", "CommandOrControl+B"),
     ("italic", "Cursiva", "editor", "CommandOrControl+I"),

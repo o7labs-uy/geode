@@ -61,6 +61,8 @@ export const views: Record<string, string> = {
   'Expandir sección {title}': 'Expand section {title}',
   'Colapsar sección {title}': 'Collapse section {title}',
   'Barra de actividad': 'Activity bar',
+  'Mostrar u ocultar la barra lateral': 'Show or hide the sidebar',
+  'Mostrar u ocultar la barra lateral ({key})': 'Show or hide the sidebar ({key})',
   Ajustes: 'Settings',
   Minimizar: 'Minimize',
   Restaurar: 'Restore',
