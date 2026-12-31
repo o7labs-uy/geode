@@ -558,6 +558,7 @@ fn git_call(name: &str, a: Args) -> Result<Value> {
         "git-checkout" => ok(git::checkout(dir, a.str(0)?)?),
         "git-changes" => ok(git::changes(dir)?),
         "git-pending-linestat" => git::pending_line_stat(dir),
+        "git-pending-files" => ok(git::pending_files(dir)?),
         "git-create-branch" => ok(git::create_branch(dir, a.str(0)?, a.opt(1).unwrap_or_default())?),
         "git-merge-branch" => ok(git::merge_branch(dir)?),
         "git-delete-branch" => ok(git::delete_branch(dir, a.str(0)?)?),

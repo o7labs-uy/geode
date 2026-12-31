@@ -83,6 +83,7 @@ export const IPC = {
   gitPendingPush: 'geode:git-pending-push',
   gitPulled: 'geode:git-pulled',
   gitPendingLineStat: 'geode:git-pending-linestat',
+  gitPendingFiles: 'geode:git-pending-files',
   gitCreateBranch: 'geode:git-create-branch',
   gitMergeBranch: 'geode:git-merge-branch',
   gitCommitDiff: 'geode:git-commit-diff',
@@ -520,6 +521,8 @@ export interface GitApi {
   deleteBranch(name: string): Promise<void>
   /** Recuento de líneas sin commitear de todo el vault: `+added` / `-removed`. */
   pendingLineStat(): Promise<{ added: number; removed: number }>
+  /** Lo que cuenta `pendingLineStat`, archivo por archivo. */
+  pendingFiles(): Promise<FileDiff[]>
 }
 
 // ── GitHub (device flow + push del vault) ───────────────────────────────────

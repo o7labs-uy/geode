@@ -6,6 +6,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+### Agregado
+- **Ver qué cambió desde la última versión**: un clic en el contador de líneas de abajo (+3 −12) abre los cambios, nota por nota.
+
 ## [2.1.0] - 2026-12-30
 
 ### Agregado

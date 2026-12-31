@@ -211,6 +211,7 @@ export function App(): JSX.Element {
   const [branchFrom, setBranchFrom] = useState<string | null>(null)
   // Commit cuyo diff se está viendo (abre el visor de cambios); null = cerrado.
   const [diffOid, setDiffOid] = useState<string | null>(null)
+  const [pendingDiffOpen, setPendingDiffOpen] = useState(false)
   const [editingPath, setEditingPath] = useState<string | null>(null)
   /** Error de validación del rename en curso, mostrado inline bajo el input; null si no hay. */
   const [renameError, setRenameError] = useState<string | null>(null)
@@ -371,6 +372,13 @@ export function App(): JSX.Element {
       setLineStat({ added: 0, removed: 0 })
     }
   }, [])
+
+  /** Abre los cambios sin versionar, con lo recién tipeado ya en disco. */
+  const openPendingDiff = useCallback(async (): Promise<void> => {
+    await flushAll()
+    void refreshLineStat()
+    setPendingDiffOpen(true)
+  }, [flushAll, refreshLineStat])
 
   const refreshTree = useCallback(async (oidOverride?: string | null): Promise<TreeNode[]> => {
     const oid = oidOverride !== undefined ? oidOverride : previewOid
@@ -2734,10 +2742,14 @@ export function App(): JSX.Element {
               {/* Contador de líneas sin commitear (CHG-01): solo con cambios y en el
                   presente — se oculta durante el viaje en el tiempo (WR-02). */}
               {previewOid == null && lineStat.added + lineStat.removed > 0 && (
-                <span className="line-stat">
+                <button
+                  className="line-stat"
+                  title={t('Ver los cambios desde la última versión')}
+                  onClick={() => void openPendingDiff()}
+                >
                   <span className="added">+{lineStat.added}</span>
                   <span className="removed">−{lineStat.removed}</span>
-                </span>
+                </button>
               )}
 
               <MeaningNotice onSettings={() => setSettingsOpen('general')} />
@@ -2893,6 +2905,8 @@ export function App(): JSX.Element {
           }}
         />
       )}
+
+      {pendingDiffOpen && <DiffView onClose={() => setPendingDiffOpen(false)} />}
 
       {diffOid && (() => {
         // Resolver metadata humana (fecha + nombre) del commit; si no está en el

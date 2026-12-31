@@ -1225,8 +1225,8 @@ pub fn pending_diff(dir: &Path) -> Result<String> {
     Ok(out.trim().into())
 }
 
-/// Líneas agregadas y quitadas sin versionar, en todo el cuaderno.
-pub fn pending_line_stat(dir: &Path) -> Result<Value> {
+/// Recorre lo pendiente como texto: `each(ruta, estado, antes, ahora)`. Saltea binarios y archivos enormes.
+fn each_pending_text(dir: &Path, mut each: impl FnMut(&str, &str, &str, &str) -> Result<()>) -> Result<()> {
     /// Más grande que esto no es una nota: se trata como binario, sin leerlo.
     const MAX_TEXT: u64 = 5 * 1024 * 1024;
     let binary = |path: &Path| {
@@ -1237,7 +1237,6 @@ pub fn pending_line_stat(dir: &Path) -> Result<Value> {
     };
     let repo = open(dir)?;
     let head = head_oid(&repo);
-    let (mut added, mut removed) = (0, 0);
     for Change { path, deleted } in pending(&repo, dir)? {
         let abs = dir.join(&path);
         if !deleted && (fs::metadata(&abs).map_or(u64::MAX, |m| m.len()) > MAX_TEXT || binary(&abs)) {
@@ -1248,13 +1247,35 @@ pub fn pending_line_stat(dir: &Path) -> Result<Value> {
         if is_binary(&old) || is_binary(&new) {
             continue;
         }
+        let existed = head.is_some_and(|h| blob_at(&repo, h, &path).is_some());
+        let status = if deleted { "deleted" } else if existed { "modified" } else { "added" };
+        each(&path, status, &old, &new)?;
+    }
+    Ok(())
+}
+
+/// Líneas agregadas y quitadas sin versionar, en todo el cuaderno.
+pub fn pending_line_stat(dir: &Path) -> Result<Value> {
+    let (mut added, mut removed) = (0, 0);
+    each_pending_text(dir, |_, _, old, new| {
         let mut opts = DiffOptions::new();
         opts.force_text(true);
         let (_, a, r) = Patch::from_buffers(old.as_bytes(), None, new.as_bytes(), None, Some(&mut opts))?.line_stats()?;
         added += a;
         removed += r;
-    }
+        Ok(())
+    })?;
     Ok(json!({"added": added, "removed": removed}))
+}
+
+/// Lo mismo que cuenta `pending_line_stat`, archivo por archivo: para mostrarlo.
+pub fn pending_files(dir: &Path) -> Result<Vec<Value>> {
+    let mut out = vec![];
+    each_pending_text(dir, |path, status, old, new| {
+        out.push(json!({"path": path, "status": status, "patch": text_patch(path, old, new, 4)?}));
+        Ok(())
+    })?;
+    Ok(out)
 }
 
 /// En qué difiere una versión de la actual.
