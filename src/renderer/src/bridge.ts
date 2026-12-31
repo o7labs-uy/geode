@@ -111,7 +111,8 @@ const api: GeodeApi = {
     treeAt: (oid) => ipcRenderer.invoke(IPC.gitTreeAt, oid),
     restoreTree: (oid) => ipcRenderer.invoke(IPC.gitRestoreTree, oid),
     changedFiles: (oid) => ipcRenderer.invoke(IPC.gitChangedFiles, oid),
-    pendingLineStat: () => ipcRenderer.invoke(IPC.gitPendingLineStat)
+    pendingLineStat: () => ipcRenderer.invoke(IPC.gitPendingLineStat),
+    pendingFiles: () => ipcRenderer.invoke(IPC.gitPendingFiles)
   },
   github: {
     getConfig: () => ipcRenderer.invoke(IPC.githubGetConfig),

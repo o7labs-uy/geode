@@ -60,6 +60,31 @@ fn detects_same_size_same_second_edits() {
 }
 
 #[test]
+fn pending_files_show_what_the_counter_counts() {
+    let d = Dirs::new();
+    let v = d.vault("v");
+    put(&v, "borrada.md", "x\ny\n");
+    put(&v, "cambia.md", "a\n-- b\nc\n");
+    put(&v, "vacía.md", "");
+    commit(&v, "base");
+    fs::remove_file(v.join("borrada.md")).unwrap();
+    put(&v, "cambia.md", "a\nc\nd\n");
+    put(&v, "nueva.md", "n\n");
+    put(&v, "vacía.md", "ya no\n");
+    put(&v, "foto.png", "\0\0");
+    let files = git::pending_files(&v).unwrap();
+    let shown: Vec<_> = files.iter().map(|f| (f["path"].as_str().unwrap(), f["status"].as_str().unwrap())).collect();
+    assert_eq!(shown, [("borrada.md", "deleted"), ("cambia.md", "modified"), ("nueva.md", "added"), ("vacía.md", "modified")]);
+    let count = |sign: char| -> usize {
+        let body = |f: &serde_json::Value| f["patch"].as_str().unwrap().split_once("\n@@").unwrap().1.to_string();
+        files.iter().map(|f| body(f).lines().filter(|l| l.starts_with(sign)).count()).sum()
+    };
+    let stat = git::pending_line_stat(&v).unwrap();
+    assert_eq!((count('+'), count('-')), (3, 3));
+    assert_eq!((stat["added"].as_u64(), stat["removed"].as_u64()), (Some(3), Some(3)));
+}
+
+#[test]
 fn commit_under_and_paths_leave_the_rest_pending() {
     let d = Dirs::new();
     let v = d.vault("v");

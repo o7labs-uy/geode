@@ -217,11 +217,19 @@ button.danger:active {
   white-space: nowrap;
 }
 
-.line-stat .added {
+button.line-stat {
+  margin: -3px 0; /* no agranda la barra de estado */
+  padding: 2px 6px;
+  background: none;
+  border-color: transparent;
+}
+button.line-stat:hover { background: var(--panel-2); border-color: var(--border); }
+
+:is(.line-stat, .diff-summary) .added {
   color: #68d391;
 }
 
-.line-stat .removed {
+:is(.line-stat, .diff-summary) .removed {
   color: #ff6b6b;
 }
 
@@ -2381,9 +2389,14 @@ summary.field-label {
   gap: 8px;
   padding: 8px 12px;
   background: var(--panel-2);
-  border-bottom: 1px solid var(--border);
   font-size: 13px;
+  cursor: pointer;
+  list-style: none;
 }
+.diff-file[open] > .diff-file-head { border-bottom: 1px solid var(--border); }
+.diff-file-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.diff-chev { color: var(--muted); }
+.diff-file[open] .diff-chev { transform: rotate(90deg); }
 
 .diff-file-path {
   flex: 1;
@@ -2436,6 +2449,7 @@ summary.field-label {
   margin: 6px 0;
   border-top: 1px solid var(--border);
 }
+.diff-ln.divider:first-child { display: none; } /* arriba de todo no separa nada */
 
 .diff-ln.ctx {
   color: var(--text);
@@ -3485,10 +3499,10 @@ summary.field-label {
 }
 
 /* Verdes/rojos/naranjas pensados para fondo oscuro: versiones más saturadas. */
-:root[data-theme='light'] .line-stat .added,
+:root[data-theme='light'] :is(.line-stat, .diff-summary) .added,
 :root[data-theme='light'] .st-ok,
 :root[data-theme='light'] .diff-file-head.added { color: #23864a; }
-:root[data-theme='light'] .line-stat .removed,
+:root[data-theme='light'] :is(.line-stat, .diff-summary) .removed,
 :root[data-theme='light'] .modal-error,
 :root[data-theme='light'] .diff-file-head.deleted { color: #c53030; }
 :root[data-theme='light'] .st-warn { color: #b7791f; }
