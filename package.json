@@ -1,6 +1,6 @@
 {
   "name": "geode",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "Notas en Markdown que nunca se pierden: historial automático, local-first.",
   "homepage": "https://github.com/o7labs-uy/geode#readme",
   "repository": {
