@@ -8,6 +8,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ### Agregado
 - **Ver qué cambió desde la última versión**: un clic en el contador de líneas de abajo (+3 −12) abre los cambios, nota por nota.
+- **Ocultar la barra lateral** para ver notas lado a lado con todo el ancho: con el primer botón de la barra de iconos o con `Ctrl+Shift+B`. Geode recuerda cómo la dejaste.
 
 ## [2.1.0] - 2026-12-30
 

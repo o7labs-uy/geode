@@ -25,6 +25,7 @@ export type ShortcutId =
   | 'agent'
   | 'dailyNote'
   | 'splitRight'
+  | 'toggleSidebar'
   | 'aiPrompt'
   | 'bold'
   | 'italic'
@@ -55,6 +56,7 @@ export const SHORTCUTS: readonly ShortcutDef[] = [
   { id: 'agent', get title() { return t('Preguntarle al agente') }, scope: 'app', default: 'CommandOrControl+Shift+A' },
   { id: 'dailyNote', get title() { return t('Abrir la nota de hoy') }, scope: 'app', default: 'CommandOrControl+Shift+D' },
   { id: 'splitRight', get title() { return t('Dividir editor a la derecha') }, scope: 'app', default: 'CommandOrControl+\\' },
+  { id: 'toggleSidebar', get title() { return t('Mostrar u ocultar la barra lateral') }, scope: 'app', default: 'CommandOrControl+Shift+B' },
   { id: 'aiPrompt', get title() { return t('Pedirle a la IA') }, scope: 'editor', default: 'CommandOrControl+K' },
   { id: 'bold', get title() { return t('Negrita') }, scope: 'editor', default: 'CommandOrControl+B' },
   { id: 'italic', get title() { return t('Cursiva') }, scope: 'editor', default: 'CommandOrControl+I' },

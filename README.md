@@ -203,6 +203,7 @@ npm run dev
 | `Ctrl+Shift+D` | Abrir la nota de hoy |
 | `Ctrl+Alt+Espacio` | Dictar (empezar / terminar), desde cualquier app |
 | `Ctrl+\` | Dividir el editor |
+| `Ctrl+Shift+B` | Mostrar u ocultar la barra lateral |
 | `Ctrl+B` / `Ctrl+I` | Negrita / cursiva |
 | `Ctrl+K` | Asistente de escritura con IA |
 | `[[` | Enlazar otra nota (autocompleta) |

@@ -68,5 +68,6 @@ export const COMMAND_SHORTCUTS: Record<string, ShortcutId> = {
   'core.agent': 'agent',
   'core.dictate': 'dictation',
   'core.splitRight': 'splitRight',
+  'core.toggleSidebar': 'toggleSidebar',
   'daily-notes.today': 'dailyNote'
 }

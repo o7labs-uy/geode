@@ -279,9 +279,21 @@ export function App(): JSX.Element {
   const [refreshing, setRefreshing] = useState(false)
   /** Qué muestra la barra lateral; se elige en el riel izquierdo. */
   const [sidebarView, setSidebarView] = useState<SidebarViewId>('notas')
+  /** Barra lateral oculta (queda el riel), para dejarles todo el ancho a las notas. */
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => localStorage.getItem('geode.sidebarCollapsed') === '1'
+  )
+  useEffect(() => {
+    localStorage.setItem('geode.sidebarCollapsed', sidebarCollapsed ? '1' : '0')
+  }, [sidebarCollapsed])
+  /** Abre la barra lateral en una vista; si estaba oculta, la muestra. */
+  const showSidebarView = useCallback((view: SidebarViewId): void => {
+    setSidebarView(view)
+    setSidebarCollapsed(false)
+  }, [])
   // Renombrar (también al crear) y el recorrido usan el árbol y la línea de tiempo:
   // se ajusta en el render, así el campo de nombre ya está visible al enfocarse.
-  if (sidebarView !== 'notas' && (editingPath || tour.active)) setSidebarView('notas')
+  if ((sidebarCollapsed || sidebarView !== 'notas') && (editingPath || tour.active)) showSidebarView('notas')
   /** Panel de búsqueda (Ctrl+Shift+F) visible; el nonce re-enfoca su input. */
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchFocus, setSearchFocus] = useState(0)
@@ -1975,7 +1987,7 @@ export function App(): JSX.Element {
     rewind: (kind: 'note' | 'section') => paneHandles.current.get(activePaneIdRef.current)?.rewind(kind),
     toggleDraft: () => paneHandles.current.get(activePaneIdRef.current)?.toggleDraft(),
     openSearch: () => {
-      setSidebarView('notas')
+      showSidebarView('notas')
       setSearchOpen(true)
       setSearchFocus((n) => n + 1)
     },
@@ -1989,7 +2001,7 @@ export function App(): JSX.Element {
       else void startDictation('cursor')
     },
     openTag: (tag: string) => {
-      setSidebarView('notas')
+      showSidebarView('notas')
       setSearchOpen(true)
       setSearchSeed({ text: `#${tag.replace(/^#/, '')}`, nonce: Date.now() })
     },
@@ -2008,6 +2020,7 @@ export function App(): JSX.Element {
       if (openPath && isNotePath(openPath)) void exportPdf(openPath)
     },
     hasOpenNote: !!openPath && isNotePath(openPath),
+    toggleSidebar: () => setSidebarCollapsed((v) => !v),
     splitRight: () => splitPane(activePaneIdRef.current, 'row'),
     splitDown: () => splitPane(activePaneIdRef.current, 'col'),
     createBranch: () => { if (graph?.head.oid) setBranchFrom(graph.head.oid) },
@@ -2084,6 +2097,7 @@ export function App(): JSX.Element {
       host.registerCommand({ id: 'core.draft', title: t('Alternar entre la nota y su borrador'), category: t('Núcleo'), run: () => api().toggleDraft(), isEnabled: () => api().hasOpenNote }),
       host.registerCommand({ id: 'core.map', title: t('Mapa de enlaces'), category: t('Vista'), run: () => api().openMap() }),
       host.registerCommand({ id: 'core.newView', title: t('Nueva vista en tabla'), category: t('Vista'), run: () => api().addView() }),
+      host.registerCommand({ id: 'core.toggleSidebar', title: t('Mostrar u ocultar la barra lateral'), category: t('Vista'), run: () => api().toggleSidebar() }),
       host.registerCommand({ id: 'core.splitRight', title: t('Dividir editor a la derecha'), category: t('Vista'), run: () => api().splitRight() }),
       host.registerCommand({ id: 'core.splitDown', title: t('Dividir editor abajo'), category: t('Vista'), run: () => api().splitDown() }),
       // Re-lanzar el recorrido guiado: Capa 0 (categoría 'Ayuda'), NUNCA en el
@@ -2142,6 +2156,9 @@ export function App(): JSX.Element {
       } else if (isShortcut(e, 'splitRight')) {
         e.preventDefault()
         void splitPane(activePaneIdRef.current, 'row')
+      } else if (isShortcut(e, 'toggleSidebar')) {
+        e.preventDefault()
+        commandApiRef.current.toggleSidebar()
       }
     }
     window.addEventListener('keydown', onKey)
@@ -2397,12 +2414,15 @@ export function App(): JSX.Element {
       <div className="body">
         <ActivityBar
           view={sidebarView}
-          onView={setSidebarView}
+          onView={showSidebarView}
+          collapsed={sidebarCollapsed}
+          onToggleCollapsed={() => setSidebarCollapsed((v) => !v)}
+          toggleKey={labelOf('toggleSidebar', shortcutBindings)}
           inboxCount={inbox?.items.length ?? 0}
           onOpenSettings={() => setSettingsOpen(true)}
         />
 
-        <aside className="sidebar" style={{ width: sidebarWidth }}>
+        <aside className="sidebar" hidden={sidebarCollapsed} style={{ width: sidebarWidth }}>
           {/* Se oculta sin desmontar: conserva carpetas abiertas, búsqueda y scroll. */}
           <div className="sidebar-view" hidden={sidebarView !== 'notas'}>
           {searchOpen && (
@@ -2621,6 +2641,7 @@ export function App(): JSX.Element {
 
         <div
           className="sidebar-resizer"
+          hidden={sidebarCollapsed}
           role="separator"
           aria-orientation="vertical"
           title={t('Arrastrar para redimensionar')}
