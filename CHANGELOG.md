@@ -6,6 +6,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Sin publicar]
 
+## [2.1.1] - 2026-12-31
+
 ### Agregado
 - **Ver qué cambió desde la última versión**: un clic en el contador de líneas de abajo (+3 −12) abre los cambios, nota por nota.
 - **Ocultar la barra lateral** para ver notas lado a lado con todo el ancho: con el primer botón de la barra de iconos o con `Ctrl+Shift+B`. Geode recuerda cómo la dejaste.
@@ -170,7 +172,8 @@ Geode pasa de Electron a **Tauri y Rust**. Es la misma app y los mismos cuaderno
 ### Agregado
 - Primera versión: notas Markdown locales con versionado automático sobre isomorphic-git.
 
-[Sin publicar]: https://github.com/o7labs-uy/geode/compare/v2.1.0...HEAD
+[Sin publicar]: https://github.com/o7labs-uy/geode/compare/v2.1.1...HEAD
+[2.1.1]: https://github.com/o7labs-uy/geode/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/o7labs-uy/geode/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/o7labs-uy/geode/compare/v1.0.1...v2.0.0
 [1.0.1]: https://github.com/chewax/geode/compare/v1.0.0...v1.0.1
